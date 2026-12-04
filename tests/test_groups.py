@@ -943,6 +943,42 @@ async def test_humidifier_is_not_a_purifier(
 
 
 @pytest.mark.usefixtures("patch_sources")
+async def test_vital_pet_pro_is_a_purifier(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator
+) -> None:
+    """The Vital Pet Pro (speeds 1-3, Manual / Sleep / Auto) is a purifier: cards and groups."""
+    _purifiers(hass)
+    pet_mac = "de:ad:be:ef:00:07"
+    add_esphome_device(hass, "pet", pet_mac, "Pet", "1.9.0 esphome", model="VITALPETPRO")
+    _add_entities(hass, pet_mac, {"fan.pet": "Fan", "sensor.pet_pm25": "PM2.5"})
+    hass.states.async_set(
+        "fan.pet",
+        "on",
+        {
+            "preset_mode": "Auto",
+            "preset_modes": PRESETS,
+            "percentage": 0,
+            "percentage_step": 100 / 3,
+        },
+    )
+    await _setup(hass)
+    client = await hass_ws_client(hass)
+
+    msg = await _call(client, {"type": "levoit_esphome/cards"})
+    assert "fan.pet" in [p["entity_id"] for p in msg["result"]["purifiers"]]
+    msg = await _call(client, {"type": "levoit_esphome/groups/list"})
+    assert "fan.pet" in [p["entity_id"] for p in msg["result"]["purifiers"]]
+    msg = await _call(
+        client,
+        {
+            "type": "levoit_esphome/groups/save",
+            "group": {"name": "Living room", "members": ["fan.living", "fan.pet"]},
+        },
+    )
+    assert msg["success"], msg
+
+
+@pytest.mark.usefixtures("patch_sources")
 async def test_off_turns_off_paused_and_skips_off_and_offline(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:

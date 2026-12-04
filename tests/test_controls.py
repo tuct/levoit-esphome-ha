@@ -155,6 +155,70 @@ async def test_eleva_aqi(hass: HomeAssistant, hass_ws_client: WebSocketGenerator
     assert controls["sensor.aqi"] == ids["sensor.level"]
 
 
+@pytest.mark.usefixtures("patch_sources")
+async def test_vital_pet_pro_page(hass: HomeAssistant, hass_ws_client: WebSocketGenerator) -> None:
+    """The Vital Pet Pro: a purifier page, by the names in its tuct/levoit common.yaml."""
+    hass.config.components.add("esphome")
+    add_esphome_device(
+        hass, "pet-purifier", NO_CONFIG_MAC, "Pet", "1.9.0 esphome", model="VITALPETPRO"
+    )
+    ids = _add_entities(
+        hass,
+        NO_CONFIG_MAC,
+        {
+            "fan.fan": "Fan",
+            "select.auto_mode": "Auto Mode",
+            "switch.display": "Display",
+            "switch.child_lock": "Child Lock",
+            "switch.mute": "Mute",
+            "switch.self_clean": "Self Clean",
+            "number.timer": "Timer",
+            "number.filter_months": "Filter Months",
+            "sensor.pm2_5": "PM2.5",
+            "sensor.aqi": "AQI",
+            "sensor.tvoc": "TVOC",
+            "sensor.tvoc_level": "TVOC Level",
+            "sensor.self_clean_remaining": "Self Clean Remaining",
+            "sensor.filter_life": "Filter Life",
+            "sensor.current_cadr": "Current CADR",
+            "binary_sensor.filter_low": "Filter Low",
+            "binary_sensor.self_clean_paused": "Self Clean Paused",
+            "button.filter_reset": "Filter Reset",
+        },
+    )
+    await _setup(hass)
+    client = await hass_ws_client(hass)
+
+    result = await _controls(client, "pet-purifier")
+    assert result["supported"] is True
+    assert result["model"] == "VITALPETPRO"
+    controls = result["controls"]
+    assert "fan.humidifier" not in controls
+    expected = {
+        "fan.fan": "fan.fan",
+        "select.auto_mode": "select.auto_mode",
+        "switch.display": "switch.display",
+        "switch.child_lock": "switch.child_lock",
+        "switch.mute": "switch.mute",
+        "switch.self_clean": "switch.self_clean",
+        "number.timer": "number.timer",
+        "number.filter_lifetime_months": "number.filter_months",
+        "sensor.pm25": "sensor.pm2_5",
+        "sensor.aqi": "sensor.aqi",
+        "sensor.tvoc": "sensor.tvoc",
+        "sensor.tvoc_level": "sensor.tvoc_level",
+        "sensor.self_clean_remaining": "sensor.self_clean_remaining",
+        "sensor.filter_life_left": "sensor.filter_life",
+        "sensor.current_cadr": "sensor.current_cadr",
+        "binary_sensor.filter_low": "binary_sensor.filter_low",
+        "binary_sensor.self_clean_paused": "binary_sensor.self_clean_paused",
+        "button.reset_filter_stats": "button.filter_reset",
+    }
+    assert {key: controls.get(key) for key in expected} == {
+        key: ids[name] for key, name in expected.items()
+    }
+
+
 @pytest.mark.usefixtures("esphome_devices", "patch_sources")
 async def test_names_from_config(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator, builder: FakeBuilder
