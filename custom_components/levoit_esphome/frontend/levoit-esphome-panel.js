@@ -204,8 +204,12 @@ const HISTORY_REFRESH_MS = 5 * 60e3;
 const HISTORY_SERIES = [
   { key: "sensor.pm25", title: "PM2.5", color: "pm", axis: "left", area: true },
   { key: "sensor.current_cadr", title: "CADR", color: "cadr", axis: "right" },
-  // humidifiers
+];
+const HUMIDIFIER_HISTORY_SERIES = [
   { key: "sensor.humidity", title: "Humidity", color: "pm", axis: "left", area: true },
+  { key: "sensor.temperature", title: "Temperature", color: "pm1", axis: "left", decimals: 1 },
+  { key: "sensor.mist_level", title: "Mist level", color: "pm10", axis: "left" },
+  { key: "number.warm_level", title: "Warm mist setting", color: "cadr", axis: "left" },
 ];
 // a group's page: its combined PM values on one left axis, its total CADR on
 // the right, and its level as the band (keys of the group's entities)
@@ -4390,6 +4394,8 @@ class LevoitEsphomePanel extends HTMLElement {
       return series;
     }
     const controls = this._page?.controls || {};
+    if (this._humidifier())
+      return HUMIDIFIER_HISTORY_SERIES.filter((s) => controls[s.key]).map((s) => ({ ...s, entity: controls[s.key] }));
     const series = HISTORY_SERIES.filter((s) => controls[s.key]).map((s) => ({ ...s, entity: controls[s.key] }));
     const level = controls["sensor.aqi"];
     const index = controls["sensor.aqi_index"];
@@ -4419,7 +4425,8 @@ class LevoitEsphomePanel extends HTMLElement {
       now = `${shownValue} ${AQI_WORDS[this._bandLevel(s, st.state)] || ""}`.trim();
     } else if (ok) {
       const unit = st.attributes.unit_of_measurement || "";
-      now = `${formatNumber(Math.round(parseFloat(st.state)))}${unit ? ` ${unit}` : ""}`;
+      const scale = 10 ** (s.decimals ?? 0);
+      now = `${formatNumber(Math.round(parseFloat(st.state) * scale) / scale)}${unit ? ` ${unit}` : ""}`;
     }
     const shown = !this._histHidden.has(s.key);
     const swatch = s.band
@@ -4440,21 +4447,42 @@ class LevoitEsphomePanel extends HTMLElement {
     const start = end - range.ms;
     this._historyLoading = true;
     try {
+      const raw = this._view === "device" && this._humidifier();
+      const ids = [...new Set(series.flatMap((s) => [s.entity, s.index].filter(Boolean)))];
       const result = await this._hass.callWS({
-        type: "recorder/statistics_during_period",
         start_time: new Date(start).toISOString(),
         end_time: new Date(end).toISOString(),
-        statistic_ids: [...new Set(series.flatMap((s) => [s.entity, s.index].filter(Boolean)))],
-        period: range.period,
-        types: ["mean"],
+        ...(raw ? {
+          type: "history/history_during_period", entity_ids: ids,
+          include_start_time_state: true, no_attributes: true, minimal_response: true,
+        } : {
+          type: "recorder/statistics_during_period", statistic_ids: ids,
+          period: range.period, types: ["mean"],
+        }),
       });
       if (name !== this._historyKey() || rangeKey !== this._historyRange) return;
       const data = {};
-      for (const id of new Set(series.flatMap((s) => [s.entity, s.index].filter(Boolean))))
-        data[id] = (result?.[id] || [])
-          .map((p) => [typeof p.start === "number" ? p.start : Date.parse(p.start), p.mean])
-          .filter(([t, v]) => Number.isFinite(t) && v !== null && v !== undefined);
-      this._history = { name, range: rangeKey, start, end, at: Date.now(), data };
+      for (const id of ids) {
+        const points = result?.[id] || [];
+        if (raw) {
+          // Keep the timestamps of recorded changes, including transitions to unavailable.
+          const readings = [];
+          for (const point of points) {
+            const time = typeof point.lu === "number" ? point.lu * 1000 : Date.parse(point.last_updated);
+            if (!Number.isFinite(time) || time > end) continue;
+            const value = Number.parseFloat(point.s ?? point.state);
+            const reading = [Math.max(start, time), Number.isFinite(value) ? value : null];
+            if (readings.at(-1)?.[0] === reading[0]) readings[readings.length - 1] = reading;
+            else readings.push(reading);
+          }
+          data[id] = readings;
+        } else {
+          data[id] = points
+            .map((point) => [typeof point.start === "number" ? point.start : Date.parse(point.start), point.mean])
+            .filter(([time, value]) => Number.isFinite(time) && value != null);
+        }
+      }
+      this._history = { name, range: rangeKey, start, end, at: Date.now(), data, recorded: raw };
       this._historyError = null;
     } catch (err) {
       if (name === this._historyKey()) this._historyError = err?.message || String(err);
@@ -4485,10 +4513,14 @@ class LevoitEsphomePanel extends HTMLElement {
     else {
       const stale = this._historyLoading || h.range !== this._historyRange;
       const band = shown.find((s) => s.band);
-      body = `<div class="hist${stale ? " stale" : ""}" tabindex="0" aria-label="Air quality history, ${esc(
+      const humid = this._view === "device" && this._humidifier();
+      const plots = humid
+        ? shown.map((series) => `<div class="hint pad">${esc(series.title)}</div>${this._plot([series], h)}`).join("")
+        : this._plot(shown.filter((s) => !s.band), h);
+      body = `<div class="hist${stale ? " stale" : ""}" tabindex="0" aria-label="${humid ? "Humidifier" : "Air quality"} history, ${esc(
         HISTORY_RANGES[h.range].label,
       )}; arrow keys move through the readings">
-        ${this._plot(shown.filter((s) => !s.band), h)}
+        ${plots}
         ${band ? `<div class="hist-row band-row"><div></div>${this._bandStrip(band, h)}<div></div></div>` : ""}
         ${this._timeAxis(h)}
         <div class="hist-tip" hidden></div>
@@ -4538,15 +4570,25 @@ class LevoitEsphomePanel extends HTMLElement {
   _plot(series, h) {
     const { width, height, top, bottom } = CHART;
     const y = (max) => (v) => top + (1 - v / max) * (height - top - bottom);
-    // a gap of more than two periods (device offline) breaks a line
+    // Statistics infer a gap from missing periods. Recorded states mark it explicitly.
     const gap = HISTORY_RANGES[h.range].step * 2.5;
     const runsOf = (points) => {
       const runs = [];
-      for (const pt of points) {
-        const run = runs[runs.length - 1];
-        if (run && pt[0] - run[run.length - 1][0] <= gap) run.push(pt);
-        else runs.push([pt]);
+      let run;
+      for (const point of points) {
+        const [time, value] = point;
+        if (value === null) {
+          if (run) run.push([time, run.at(-1)[1]]);
+          run = undefined;
+          continue;
+        }
+        if (!run || (!h.recorded && time - run.at(-1)[0] > gap)) {
+          run = [];
+          runs.push(run);
+        }
+        run.push(point);
       }
+      if (h.recorded && run && run.at(-1)[0] < h.end) run.push([h.end, run.at(-1)[1]]);
       return runs;
     };
     const axes = { left: "", right: "" };
@@ -4558,14 +4600,18 @@ class LevoitEsphomePanel extends HTMLElement {
       for (const [, v] of h.data[s.entity] || []) peak[s.axis] = Math.max(peak[s.axis], v);
     for (const s of series) {
       const points = h.data[s.entity] || [];
-      if (!points.length) continue;
+      const runs = runsOf(points);
+      if (!runs.length) continue;
       any = true;
       const max = niceMax(peak[s.axis]);
       const yOf = y(max);
       const base = yOf(0);
-      const line = (run) =>
-        run.map(([t, v], i) => `${i ? "L" : "M"}${this._x(t, h).toFixed(1)},${yOf(v).toFixed(1)}`).join("");
-      const runs = runsOf(points);
+      const line = (run) => run.map(([t, v], i) => {
+        const x = this._x(t, h).toFixed(1);
+        const y = yOf(v).toFixed(1);
+        if (!i) return `M${x},${y}`;
+        return h.recorded ? `H${x}V${y}` : `L${x},${y}`;
+      }).join("");
       if (s.area)
         paths.push(
           ...runs.map(
@@ -4663,6 +4709,18 @@ class LevoitEsphomePanel extends HTMLElement {
     if (this._hoverT !== null) this._showHover(this._hoverT);
   }
 
+  // The recorded state in effect at a time, including a recorded gap.
+  _recordedPoint(points, time) {
+    let low = 0;
+    let high = points.length;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (points[mid][0] <= time) low = mid + 1;
+      else high = mid;
+    }
+    return points[low - 1];
+  }
+
   _showHover(t) {
     const hist = this.shadowRoot?.querySelector?.(".hist");
     const h = this._history;
@@ -4675,10 +4733,13 @@ class LevoitEsphomePanel extends HTMLElement {
       hairs.forEach((line) => line.setAttribute("visibility", "hidden"));
       return;
     }
-    // snap to the nearest reading of any series
-    let snapped = null;
-    for (const points of Object.values(h.data))
-      for (const [pt] of points) if (snapped === null || Math.abs(pt - t) < Math.abs(snapped - t)) snapped = pt;
+    // Statistics snap to their reporting period. Recorded states hold between changes.
+    let snapped = t;
+    if (!h.recorded) {
+      snapped = null;
+      for (const points of Object.values(h.data))
+        for (const [pt] of points) if (snapped === null || Math.abs(pt - t) < Math.abs(snapped - t)) snapped = pt;
+    }
     if (snapped === null) return;
     this._hoverT = snapped;
     const x = this._x(snapped, h);
@@ -4703,7 +4764,10 @@ class LevoitEsphomePanel extends HTMLElement {
     tip.appendChild(time);
     const tolerance = HISTORY_RANGES[h.range].step / 2;
     for (const s of this._shownSeries()) {
-      const hit = (h.data[s.entity] || []).find(([pt]) => Math.abs(pt - snapped) <= tolerance);
+      const points = h.data[s.entity] || [];
+      const hit = h.recorded
+        ? this._recordedPoint(points, snapped)
+        : points.find(([pt]) => Math.abs(pt - snapped) <= tolerance);
       const unit = this._hass?.states?.[s.entity]?.attributes?.unit_of_measurement || "";
       const row = document.createElement("div");
       row.className = "tip-row";
@@ -4712,7 +4776,7 @@ class LevoitEsphomePanel extends HTMLElement {
         const index = s.index ? (h.data[s.index] || []).find(([pt]) => Math.abs(pt - snapped) <= tolerance) : null;
         const word = hit ? AQI_WORDS[this._bandLevel(s, hit[1])] || "—" : "—";
         value.textContent = index ? `${formatNumber(Math.round(index[1]))} · ${word}` : word;
-      } else value.textContent = hit ? `${formatNumber(Math.round(hit[1] * 10) / 10)}${unit ? ` ${unit}` : ""}` : "—";
+      } else value.textContent = hit?.[1] != null ? `${formatNumber(Math.round(hit[1] * 10) / 10)}${unit ? ` ${unit}` : ""}` : "—";
       const label = document.createElement("span");
       label.textContent = s.title;
       row.append(value, label);
