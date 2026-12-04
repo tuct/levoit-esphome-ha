@@ -190,7 +190,7 @@ template are listed with a link to their guide. The guided page then carries on:
 
 **1. Model**
 
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/add-device-1-model.png?v=0.11.0" width="720" alt="Which device: the air purifiers with a template, then the humidifiers (OasisMist 450S, Superior 6000S), each with its photo, status, how easy it is to open and the ESPs it has a template for; below them the models with a guide but no template">
+<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/add-device-1-model.png?v=0.13.0" width="720" alt="Which device: the air purifiers with a template, then the humidifiers (Classic 300S, OasisMist 450S, Superior 6000S), each with its photo, status, how easy it is to open and the ESPs it has a template for; below them the models with a guide but no template, among them the LV600S">
 
 **2. ESP**
 

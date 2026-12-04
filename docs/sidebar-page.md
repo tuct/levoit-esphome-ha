@@ -19,7 +19,7 @@ the group runs it). Offline cards keep their controls, greyed out. Click a
 card for the device's page. With purifiers and humidifiers, each kind has a
 section of its own: *Air purifiers* first, then *Humidifiers*.
 
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/overview.png?v=0.6.8" width="720" alt="Devices: purifiers as cards with power, mode and speed, PM2.5, AQI and CADR">
+<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/overview.png?v=0.13.0" width="720" alt="Devices: purifiers as cards with power, mode and speed, PM2.5, AQI and CADR; below them the humidifiers with power, humidity, target, mist level and mode">
 
 ## Device page
 
@@ -72,7 +72,7 @@ Then:
 
 The night light stays a Home Assistant light entity; the page only calls it.
 
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/humidifier-page.png?v=0.11.0" width="720" alt="The OasisMist 450S page: running in Manual at mist 3, with humidity, temperature and mist level, the 24 hour humidity history, and the settings for auto, mist, timer, night light, display, water and cleaning">
+<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/humidifier-page.png?v=0.13.0" width="720" alt="The Classic 300S page: running in Auto to 60 % at mist 3, with humidity, temperature and mist level, the 24 hour humidity history, and the settings for auto, timer, display and night light, water and info">
 
 
 ## Dashboard cards
@@ -155,7 +155,7 @@ to the mode that follows it first, as the entity does (Auto on the OasisMist
 in Manual they show the level, in the other modes they are dimmed, and picking
 one switches to Manual.
 
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/cards-humidifier.png?v=0.11.0" width="720" alt="The humidifier card in its sizes: large with humidity, target, temperature, mist level, target slider, mist levels and mode; medium; small with the target; compact with the state only">
+<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/cards-humidifier.png?v=0.13.0" width="720" alt="The humidifier card in its sizes: large with humidity, target, temperature, mist level, target slider, mist levels and mode; medium with humidity, target slider and mode; small with the target; compact with the state only">
 
 ### List card
 
@@ -177,6 +177,6 @@ speed (for a group the level, for a humidifier the mist level) as lists, and
 power. With both kinds, purifiers (and their groups) and humidifiers each get
 a section. The name opens the dialog.
 
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/cards-list.png?v=0.6.8" width="720" alt="The list card: a group with its two purifiers under it, then the other purifiers, each with PM2.5, mode, speed or level and power; narrow at 6 columns with the lists on a second line">
+<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/cards-list.png?v=0.13.0" width="720" alt="The list card: a group with its two purifiers under it, then the other purifiers, each with PM2.5, mode, speed or level and power, then the humidifiers with humidity, target, mode, mist level and power; narrow at 6 columns, the groups only, with the lists on a second line">
 
 [← Back to the README](../README.md)
