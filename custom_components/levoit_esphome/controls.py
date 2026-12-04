@@ -138,6 +138,8 @@ DEFAULT_NAMES: dict[str, tuple[str, ...]] = {
     "sensor.mist_level": ("Mist Level",),
     "binary_sensor.water_tank_empty": ("Water Tank Empty",),
     "binary_sensor.tank_removed": ("Tank Removed",),
+    "binary_sensor.mcu_connection": ("MCU Connection",),
+    "binary_sensor.mcu_fault": ("MCU Fault",),
     "light.nightlight": ("Night Light",),
     "select.auto_profile": ("Auto Profile",),
     "select.humidity_subtype": ("Humidity Mode",),
@@ -173,6 +175,7 @@ MODEL_NAMES: dict[str, dict[str, tuple[str, ...]]] = {
     },
     "CLASSIC300S": {
         "fan.humidifier": ("Humidifier",),
+        "binary_sensor.mcu_fault": ("Fault", "MCU Fault"),
     },
     # The Superior 6000S's own names. Its "Timer Remaining" is a sensor in
     # hours, matched as text_sensor.timer_duration_remaining (the page reads
