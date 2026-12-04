@@ -216,6 +216,7 @@ model, with your board and pins.
 | Levoit Superior 6000S | | ✓ | not tested yet |
 | Levoit Vital 100S | ✓ | ✓ | not tested yet (stock ESP32-C3) |
 | Levoit Vital 200S | ✓ | ✓ | not tested yet (stock ESP32-C3) |
+| Levoit Vital Pet Pro (works on a XIAO C3, the S3 is untested; until the next component release, pick the `main` channel) | ✓ | ✓ | runs on the stock ESP32-C3; an update through this integration is not tested yet |
 | Philips 600 series (AC0650) | ESP32-C3 template | ✓ | not possible: secure boot |
 | Philips 900 series (AC0950) | ✓ | ✓ | |
 
