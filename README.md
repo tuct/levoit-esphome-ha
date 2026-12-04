@@ -210,10 +210,11 @@ model, with your board and pins.
 | Levoit Core 300S | ✓ | ✓ | not tested yet |
 | Levoit Core 400S | ✓ | ✓ | **works**: 1.3.1 → 1.7.2 ([walkthrough](docs/updates.md#original-esp-already-flashed-keep-it-updated)) |
 | Levoit Core 600S | ✓ | ✓ | not tested yet |
-| Levoit Eleva 300X | | ✓ | not tested yet (stock ESP32-C3) |
+| Levoit Eleva 300X | ✓ | ✓ | not tested yet (stock ESP32-C3) |
 | Levoit Everest Air | ✓ | ✓ | not tested yet |
+| Levoit LV600S (no template yet: flash it with [its guide](https://github.com/tuct/levoit/tree/main/devices/levoit-lv600s), then *Add device* → *Device already in Home Assistant*) | | | runs on the stock ESP32-SOLO-1C; an update through this integration is not tested yet |
 | Levoit OasisMist 450S | ✓ | ✓ | not tested yet (until the next component release, pick the `main` channel) |
-| Levoit Superior 6000S | | ✓ | not tested yet |
+| Levoit Superior 6000S | ✓ | ✓ | not tested yet |
 | Levoit Vital 100S | ✓ | ✓ | not tested yet (stock ESP32-C3) |
 | Levoit Vital 200S | ✓ | ✓ | not tested yet (stock ESP32-C3) |
 | Levoit Vital Pet Pro (works on a XIAO C3, the S3 is untested; until the next component release, pick the `main` channel) | ✓ | ✓ | runs on the stock ESP32-C3; an update through this integration is not tested yet |
