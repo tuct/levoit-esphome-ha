@@ -25,6 +25,7 @@ KNOWN_MODELS = frozenset(
         "SUPERIOR6000S",
         "VITAL100S",
         "VITAL200S",
+        "VITALPETPRO",
         "AC0650",
         "AC0651",
         "AC0950",

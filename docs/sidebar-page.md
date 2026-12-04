@@ -24,7 +24,8 @@ section of its own: *Air purifiers* first, then *Humidifiers*.
 ## Device page
 
 On top, power, mode and speed with PM2.5, AQI and CADR (the Eleva 300X also
-shows its AQI index, 0–500). Below, the **history** of the last 12 hours, 24
+shows its AQI index, 0–500; the Vital Pet Pro its TVOC, 1–500 without a unit,
+with its level 1–4). Below, the **history** of the last 12 hours, 24
 hours, 7 days or 30 days from Home Assistant's statistics, in one chart: PM2.5 as an area
 (left axis), CADR as a dashed line (right axis) and the air quality level as a
 coloured band under it; the legend chips switch each one on and off. A
@@ -34,9 +35,12 @@ here does.
 Then the settings, grouped instead of one long list: *Automatic* (auto mode,
 room size only when it applies), *Sleep* (the Vital 200S custom profile: quick
 clean, sleep, then daytime mode), *Quiet period* (Eleva 300X, start and end as
-times), *Timer* (quick picks and the time left), *Display & panel*, *Filter*
-(life %, lifetime, reset) and *Info*. For the Core 200S / 300S / 400S / 600S,
-Vital 100S / 200S, Everest Air and Eleva 300X, and the humidifiers (below);
+times), *Timer* (quick picks and the time left; on the Vital Pet Pro only
+while it is on, as its ESP runs the timer and clears it at power off),
+*Display & panel*, *Self clean* (Vital Pet Pro: start or pause the pre-filter
+clean, and its time left), *Filter* (life %, lifetime, reset) and *Info*. For
+the Core 200S / 300S / 400S / 600S, Vital 100S / 200S, Vital Pet Pro, Everest
+Air and Eleva 300X, and the humidifiers (below);
 other models link to Home Assistant's device page. It needs no Device Builder config: the settings are
 found by their entity names, as the tuct/levoit configs name them (or as the
 device's config does, when there is one).

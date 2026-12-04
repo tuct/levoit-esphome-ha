@@ -3901,6 +3901,7 @@ class LevoitEsphomePanel extends HTMLElement {
         ${this._quietSection()}
         ${this._timerSection()}
         ${this._displaySection()}
+        ${this._selfCleanSection()}
         ${this._filterSection()}`
         }
         ${this._infoSection()}
@@ -3934,6 +3935,8 @@ class LevoitEsphomePanel extends HTMLElement {
     const humid = this._humidifier();
     const levelSt = this._state("sensor.aqi");
     const level = this._usable(levelSt) ? aqiLevel(levelSt.state) : null;
+    const tvocLevelSt = this._state("sensor.tvoc_level");
+    const tvocLevel = this._usable(tvocLevelSt) ? aqiLevel(tvocLevelSt.state) : null;
     const tiles = [
       this._tile("sensor.pm25", "PM2.5"),
       this._tile("sensor.pm1_0", "PM1.0"),
@@ -3941,6 +3944,8 @@ class LevoitEsphomePanel extends HTMLElement {
       // the 1-4 level on every model, with its word; the Eleva also has its 0-500 index
       this._tile("sensor.aqi", "AQI", { level }),
       this._tile("sensor.aqi_index", "AQI index"),
+      // the Vital Pet Pro's TVOC, 1-500 without a unit, with its 1-4 level
+      this._tile("sensor.tvoc", "TVOC", { level: tvocLevel }),
       this._tile("sensor.current_cadr", "CADR now"),
       this._tile("sensor.humidity", "Humidity"),
       this._tile("sensor.temperature", "Temperature"),
@@ -3970,6 +3975,7 @@ class LevoitEsphomePanel extends HTMLElement {
         if (humid && (a.preset_mode === "Auto" || a.preset_mode === "Humidity") && target !== null)
           doing.push(`to ${formatNumber(target)} %`);
         if (this._state("binary_sensor.target_reached")?.state === "on") doing.push("target reached");
+        if (this._state("switch.self_clean")?.state === "on") doing.push("self clean");
         if (timerLeft > 0) doing.push(`off in ${formatMinutes(timerLeft)}`);
       }
       const status = offline ? "Offline" : on ? "Running" : "Off";
@@ -4134,9 +4140,10 @@ class LevoitEsphomePanel extends HTMLElement {
     const queued = Number.isFinite(pending) && pending > 0;
     const running = left > 0 && !queued;
     const ready = this._usable(timer) || (timer.state === "unknown" && this._usable(fan));
-    // these two count down on the ESP, which clears a timer while the unit is off
-    const needsOn = ["OASISMIST450S", "CLASSIC300S"].includes(this._page.model) && fan?.state === "off";
+    // these count down on the ESP, which clears a timer while the unit is off
+    const needsOn = ["OASISMIST450S", "CLASSIC300S", "VITALPETPRO"].includes(this._page.model) && fan?.state === "off";
     const usable = ready && !needsOn;
+    const noun = this._humidifier() ? "humidifier" : "purifier";
     // whole minutes (hours) the timer number takes, up to its max
     const presets = (hours ? [60, 120, 240, 480, 720] : [...(lv600s ? [1] : []), 30, 60, 120, 240, 480, 720]).filter((m) => m <= max);
     const set = (minutes, text, cls) =>
@@ -4152,9 +4159,7 @@ class LevoitEsphomePanel extends HTMLElement {
         </div>`
       : queued ? `<div class="muted pad">${esc(formatMinutes(pending))} starts when switched on.</div>`
       : `<div class="muted pad">No timer running. ${
-          needsOn
-            ? "Turn the humidifier on to set one."
-            : `Pick a time to turn the ${this._humidifier() ? "humidifier" : "purifier"} off.`
+          needsOn ? `Turn the ${noun} on to set one.` : `Pick a time to turn the ${noun} off.`
         }</div>`;
     return this._section(
       "Timer",
@@ -4181,6 +4186,30 @@ class LevoitEsphomePanel extends HTMLElement {
       this._toggle("switch.aqi_ring_dim", "Dim the AQI ring", ""),
       this._toggle("switch.mute", "Mute", "No beeps from the panel"),
       this._toggle("switch.child_lock", "Child lock", "The buttons on the purifier do nothing"),
+    ]);
+  }
+
+  // Vital Pet Pro: the pre-filter self clean, 12 minutes at speed 1. Off pauses
+  // it, and so does a change of the fan; on resumes a paused run while the time
+  // it had left has not passed, later it starts over.
+  _selfCleanSection() {
+    const clean = this._state("switch.self_clean");
+    if (!clean) return "";
+    const running = clean.state === "on";
+    const paused = !running && this._state("binary_sensor.self_clean_paused")?.state === "on";
+    const left = this._number("sensor.self_clean_remaining");
+    const hint = running
+      ? "Cleaning the pre-filter at speed 1; off pauses it"
+      : paused
+        ? "Paused; on resumes it"
+        : "Cleans the pre-filter for 12 minutes";
+    return this._section("Self clean", [
+      this._toggle("switch.self_clean", "Self clean", hint),
+      (running || paused) && left > 0
+        ? this._readout("sensor.self_clean_remaining", "Time left", {
+            format: (v) => formatMinutes(Math.ceil(Number(v) / 60)),
+          })
+        : "",
     ]);
   }
 

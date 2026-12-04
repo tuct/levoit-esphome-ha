@@ -40,6 +40,7 @@ SUPPORTED_MODELS = frozenset(
         "CORE600S",
         "VITAL100S",
         "VITAL200S",
+        "VITALPETPRO",
         "EVERESTAIR",
         "ELEVA300X",
         # humidifiers: what their humidifier entity does not cover
@@ -110,13 +111,20 @@ DEFAULT_NAMES: dict[str, tuple[str, ...]] = {
     "sensor.pm10": ("PM 10", "PM10"),
     "sensor.aqi": ("AQI",),
     "sensor.aqi_index": (),  # Eleva only, see MODEL_NAMES
+    # Vital Pet Pro: 1-500 without a unit, and its level 1-4
+    "sensor.tvoc": ("TVOC",),
+    "sensor.tvoc_level": ("TVOC Level",),
     "sensor.ambient_light": ("Ambient Light",),
     # Filter
-    "sensor.filter_life_left": ("Filter %", "Filter Life Left", "Filter Life %"),
+    "sensor.filter_life_left": ("Filter %", "Filter Life Left", "Filter Life %", "Filter Life"),
     "binary_sensor.filter_low": ("Filter Low",),
     "number.filter_lifetime_months": ("Filter Months", "Filter Lifetime", "Filter Lifetime Months"),
     "button.reset_filter_stats": ("Filter Reset", "Reset Filter Stats"),
     "sensor.current_cadr": ("Current CADR",),
+    # Pre-filter self clean (Vital Pet Pro)
+    "switch.self_clean": ("Self Clean",),
+    "sensor.self_clean_remaining": ("Self Clean Remaining",),
+    "binary_sensor.self_clean_paused": ("Self Clean Paused",),
     # Info
     "binary_sensor.cover_open": ("Cover Open",),
     "text_sensor.error_message": ("Error",),
