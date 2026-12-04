@@ -48,7 +48,7 @@ AQI and CADR, an air quality dot, and the filter and timer left. A line on top
 counts the purifiers running, off and offline, and names the one with the worst air.
 [More](docs/sidebar-page.md#devices-tab)
 
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/overview.png?v=0.8.1" width="720" alt="The sidebar page: purifiers as cards, each with power, mode and speed, PM2.5, AQI and CADR">
+<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/overview.png?v=0.13.0" width="720" alt="The sidebar page: purifiers as cards, each with power, mode and speed, PM2.5, AQI and CADR; below them the humidifiers, each with power, humidity, target, mist level and mode">
 
 ### A page per purifier
 
@@ -76,11 +76,11 @@ themselves, with no resource to add.
 
 **Humidifier card:** one humidifier in four sizes: humidity, target with a slider, temperature, tank warnings, the mist levels and the modes.
 
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/cards-humidifier.png?v=0.11.0" width="720" alt="The humidifier card in its sizes: large with humidity, target, temperature, mist level, target slider, mist levels and mode; medium; small with the target; compact with the state only">
+<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/cards-humidifier.png?v=0.13.0" width="720" alt="The humidifier card in its sizes: large with humidity, target, temperature, mist level, target slider, mist levels and mode; medium with humidity, target slider and mode; small with the target; compact with the state only">
 
 **List card:** a row per group, purifier and humidifier, the purifiers under their group and the humidifiers in a section of their own, with PM2.5 or humidity, mode, speed, level or mist, and power.
 
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/cards-list.png?v=0.8.1" width="720" alt="The list card: a group with its two purifiers under it, then the other purifiers, each with PM2.5, mode, speed or level and power">
+<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/cards-list.png?v=0.13.0" width="720" alt="The list card: a group with its two purifiers under it, then the other purifiers, each with PM2.5, mode, speed or level and power, then the humidifiers with humidity, target, mode, mist level and power">
 
 ### Air purifier groups
 
@@ -117,7 +117,7 @@ the modes, and whether it is humidifying. A new target switches a running
 unit to the mode that follows it (Auto or Humidity), as the app does.
 [More](docs/entities.md#humidifier)
 
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/humidifier-page.png?v=0.11.0" width="720" alt="The OasisMist 450S page: running in Manual at mist 3, with humidity, temperature and mist level, the 24 hour humidity history, and the settings for auto, mist, timer, night light, display, water and cleaning">
+<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/humidifier-page.png?v=0.13.0" width="720" alt="The Classic 300S page: running in Auto to 60 % at mist 3, with humidity, temperature and mist level, the 24 hour humidity history, and the settings for auto, timer, display and night light, water and info">
 
 ### Firmware updates
 
@@ -147,7 +147,7 @@ live; you flash it once over USB from the Device Builder, and after that,
 updates come over the air.
 [More](docs/updates.md#add-device)
 
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/add-device-1-model.png?v=0.11.0" width="720" alt="Which device: the air purifiers with a template, then the humidifiers (OasisMist 450S, Superior 6000S), each with its photo, status, how easy it is to open and the ESPs it has a template for; below them the models with a guide but no template">
+<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/add-device-1-model.png?v=0.13.0" width="720" alt="Which device: the air purifiers with a template, then the humidifiers (Classic 300S, OasisMist 450S, Superior 6000S), each with its photo, status, how easy it is to open and the ESPs it has a template for; below them the models with a guide but no template, among them the LV600S">
 
 <img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/add-device-2-esp.png?v=0.10.0" width="720" alt="Which ESP for the Levoit Core 300S, with Seeed XIAO ESP32-S3 picked: the guide's three steps as links (take it apart, add your own ESP32, put it back together) and the wiring diagram for the S3 on the board photo">
 
@@ -217,7 +217,7 @@ model, with your board and pins.
 | Levoit Superior 6000S | ✓ | ✓ | not tested yet |
 | Levoit Vital 100S | ✓ | ✓ | not tested yet (stock ESP32-C3) |
 | Levoit Vital 200S | ✓ | ✓ | not tested yet (stock ESP32-C3) |
-| Levoit Vital Pet Pro (works on a XIAO C3, the S3 is untested; until the next component release, pick the `main` channel) | ✓ | ✓ | runs on the stock ESP32-C3; an update through this integration is not tested yet |
+| Levoit Vital Pet Pro (works on a XIAO C3, the S3 is untested) | ✓ | ✓ | runs on the stock ESP32-C3; an update through this integration is not tested yet |
 | Philips 600 series (AC0650) | ESP32-C3 template | ✓ | not possible: secure boot |
 | Philips 900 series (AC0950) | ✓ | ✓ | |
 
