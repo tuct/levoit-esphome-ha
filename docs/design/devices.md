@@ -2,7 +2,9 @@
 
 Status: draft for discussion
 [#87](https://github.com/tuct/levoit-esphome-ha/discussions/87). Nothing
-here is implemented yet.
+here is implemented yet. It moves to
+[tuct/room-climate-ha](https://github.com/tuct/room-climate-ha) with the
+code it describes.
 
 ## Why
 
@@ -26,6 +28,10 @@ Levoit running ESPHome, to become one.
   Levoit and mapped devices alike.
 
 Decided so far:
+- **Where it lives:** in a new integration of its own, **Room Climate**
+  ([tuct/room-climate-ha](https://github.com/tuct/room-climate-ha)), which
+  also works without our firmware. This integration keeps getting Levoit
+  units onto ESPHome and updating them. See [Where it lives](#where-it-lives).
 - **Profiles map known devices automatically.** We ship them with the
   integration: today's Levoit ESPHome matching becomes the first, Levoit
   purifiers and humidifiers on VeSync come next, then Xiaomi and others. A
@@ -309,10 +315,104 @@ Each profile comes with such a dump from a real device as its test fixture.
   - The per-model table covers all four Levoit humidifiers.
   - Prerequisite: `humidifier.py` calls its fan and target services without
     a context, so a group would mistake its own calls for a person's change.
-- **Rooms as Home Assistant areas.**
-- **Rules across devices:** windows, heating, A/C.
+- **Rooms as Home Assistant areas,** with the temperature and humidity
+  sensors each area already has assigned.
+- **Rules across devices:** windows, heating, A/C, as ordinary Home
+  Assistant automations that Room Climate helps to set up.
+
+## Prior art
+
+What Home Assistant and HACS already offer, checked in December 2026.
+
+**Integrations give the entities, none gives a UI for them.**
+- [VeSync](https://www.home-assistant.io/integrations/vesync/) (core,
+  cloud, polled every 60 s):
+  - **Purifiers:** a `fan` with speeds and presets; filter %, air quality,
+    PM1, PM2.5 and PM10; display, child lock and light detection switches;
+    auto-mode preference and night-light selects.
+  - **Humidifiers:** a `humidifier`; mist level and warm mist level numbers;
+    a night light (a `light` on the OasisMist 4.5L, a `select` on others);
+    low water and tank lifted; display, child lock, auto off and
+    drying-when-off switches; humidity, temperature and filter.
+  - **Missing:** timers and self clean.
+  - **Fit:** close to our roles, which makes `levoit_vesync` a good first
+    profile for another integration.
+- [Xiaomi Miio](https://www.home-assistant.io/integrations/xiaomi_miio/)
+  (core):
+  - **Purifiers:** presets, favorite level, filter life, PM2.5, buzzer,
+    child lock, LED, and an ionizer on the 4 Pro.
+  - **Humidifiers:** water tank, and dry and clean modes on some models.
+  - **Fit:** its dry and clean modes map onto our features.
+- [Xiaomi MIoT](https://github.com/al-one/hass-xiaomi-miot) (HACS) builds
+  entities from each model's MIoT spec, so names vary by model. A profile
+  for it would be written per model.
+
+**Cards:**
+- **HACS:**
+  - [purifier-card](https://github.com/denysdovhan/purifier-card) takes a
+    `fan`, and every stat's entity is set by hand in YAML. It gets fixes
+    only, as its author no longer owns a purifier.
+  - [mini-humidifier](https://github.com/artem-sedykh/mini-humidifier) has
+    defaults per model, mostly Xiaomi.
+  - The rest are cards for one brand.
+- **Built in:**
+  - the humidifier card;
+  - [tile card features](https://www.home-assistant.io/dashboards/features/)
+    for fan speed and presets, and for humidifier on/off, modes and target;
+  - the [area card](https://www.home-assistant.io/dashboards/area/) with
+    the area's median temperature and humidity and *Area controls*;
+  - the Areas dashboard.
+- **Nobody** maps devices automatically, has a device page with filter,
+  tank and timer, or groups purifiers or humidifiers.
+
+**No purifier entity in core.** Home Assistant's
+[architecture discussion #1009](https://github.com/home-assistant/architecture/discussions/1009)
+settled on a `fan` plus sensors. The richer object stays ours to build: the
+contract.
+
+**Rooms:**
+- **HA areas** hold the sensors assigned to them.
+- [Magic Areas](https://github.com/jseidl/magic-areas) (HACS) adds
+  presence, per-area aggregates by device_class, fan groups per area driven
+  by an aggregate, and climate presets by area state. It knows neither PM
+  nor humidifiers.
+- Room Climate uses areas as its rooms and does not rebuild presence or
+  aggregates. Where Magic Areas is installed, its presence can be an input.
+
+## Where it lives
+
+Two integrations, each installed on its own:
+
+| | Levoit ESPHome (`levoit_esphome`) | Room Climate (`room_climate`) |
+|---|---|---|
+| Job | get Levoit units onto our firmware and keep it current | make a good purifier or humidifier out of any device |
+| Has | *Add device*, templates, the Device Builder, builds, component updates and channels | the contract, profiles, mapping, device pages, cards, the humidifier entity, groups, rooms |
+| Today's code | `config_flow`, `onboarding*`, `templates`, `content`, `device_builder`, `build_log`, `button`, `update`, `versions`, `github`, `select`, `coordinator` | `controls`, `humidifier`, `groups*`, `group_entity`, `fan`, `switch`, `binary_sensor`, the cards, the panel's device pages and groups |
+
+- **No dependency either way,** because HACS cannot install one.
+  - Room Climate finds our ESPHome devices in the registry, by their
+    `model` sensor; that is its `levoit_esphome` profile.
+  - Levoit ESPHome links each device to its Room Climate page when Room
+    Climate is installed, and otherwise says to install it.
+- **Moving existing users over:**
+  - **Levoit ESPHome 0.14** stops setting up the group and humidifier
+    entities, the cards and the device pages once Room Climate is set up.
+    Without Room Climate it works as before, with a repair issue pointing to
+    it.
+  - **Room Climate's first start** imports the groups from
+    `levoit_esphome.groups`. It moves the group and humidifier entities over
+    with `entity_registry.async_update_entity_platform`, which keeps their
+    entity ids and so their history, automations and dashboards.
+  - **Cards:** Room Climate answers to the old `custom:levoit-*-card` names
+    too.
+  - A later Levoit ESPHome release removes the moved code.
+- **Room Climate 0.1.0** is the move itself, with no new behaviour; the PRs
+  below follow it in `room-climate-ha`.
 
 ## PRs, in order
+
+In [tuct/room-climate-ha](https://github.com/tuct/room-climate-ha), after
+its 0.1.0:
 
 1. The contract table, the feature table and required-role checks in code,
    with no behaviour change.
