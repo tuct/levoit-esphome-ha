@@ -26,8 +26,13 @@ Levoit running ESPHome, to become one.
   Levoit and mapped devices alike.
 
 Decided so far:
-- **Mapping:** the user picks an HA device and a kind. Roles are suggested
-  from domain and device_class, and the user confirms or corrects each one.
+- **Profiles map known devices automatically.** We ship them with the
+  integration: today's Levoit ESPHome matching becomes the first, Levoit
+  purifiers and humidifiers on VeSync come next, then Xiaomi and others. A
+  device a profile knows shows up mapped, with no step by the user.
+- **Mapping by hand** covers every other device: the user picks an HA device
+  and a kind. Roles are suggested from domain and device_class, and the user
+  confirms or corrects each one.
 - **What a mapped device gets:** the same device page, dashboard cards,
   history and group membership as a Levoit device. Firmware and updates stay
   Levoit-only.
@@ -47,7 +52,8 @@ Decided so far:
   - `controls.py` `DEFAULT_NAMES` has about 80 role keys; `match_controls`
     turns them into `{role: entity_id}` per device by entity name (the
     Device Builder config names, otherwise the defaults plus
-    `MODEL_NAMES`).
+    `MODEL_NAMES`). That is a profile in all but name, for one integration
+    (ESPHome) and our models.
   - `websocket.py` `_device_dict` sends `controls`, `model` and `supported`
     to the panel.
 - **The panel renders its sections from that map.** Only about 11 places
@@ -183,15 +189,89 @@ config.
 - **Promotion:** when the contract later gets a role or feature for a
   custom row's entity, the page offers to move it there.
 
+## Profiles
+
+A profile is an automatic mapping that we write, test and ship with the
+integration, for one integration and the models it knows. A device that a
+profile matches becomes a mapped device without the user doing anything.
+
+**What a profile holds:**
+- **Match:** the integration (the device's config entry domain),
+  manufacturer and model. Model strings map to our model id where we have
+  one, so a VeSync `LUH-O451S-WEU` is an `OASISMIST450S` with its photo and
+  name.
+- **Kind:** purifier or humidifier, per model.
+- **Roles:** for each role, which entity fills it, chosen by what survives a
+  rename: domain, translation key or unique id suffix, device_class. Never
+  the entity id or the name the user sees.
+- **Conversions,** where a value differs from the contract: filter in days
+  to %, timer in seconds, an AQI scale.
+- **Options** (`top_speed_turbo`, `timer_needs_power`, …). These come from
+  the profile, not the model id: the same model can behave differently on
+  VeSync's firmware than on ours.
+- **Features** follow from the roles it fills. Levoit-only features stay
+  with ESPHome.
+
+**Planned profiles:**
+
+| Profile | Integration | Devices | When |
+|---|---|---|---|
+| `levoit_esphome` | `esphome`, our models | every model we support | first: today's matching, moved over unchanged |
+| `levoit_vesync` | `vesync` (HA core) | Levoit purifiers and humidifiers on the VeSync cloud | next |
+| `xiaomi` | `xiaomi_miio` (HA core) | Xiaomi purifiers and humidifiers | after VeSync |
+
+More come the same way, one integration at a time.
+
+**A VeSync humidifier, as Home Assistant has it** (a Classic 300S and an
+OasisMist 450S before they were flashed):
+
+| VeSync entity | Role |
+|---|---|
+| `humidifier.<name>` | `humidifier.humidifier` |
+| `number.<name>_mist_level` | `number.mist_level` (new: VeSync's mist level is a number, not the fan's speed) |
+| `sensor.<name>_humidity` | `sensor.humidity` |
+| `binary_sensor.<name>_low_water` | `binary_sensor.water_tank_empty` |
+| `binary_sensor.<name>_water_tank_lifted` | `binary_sensor.tank_removed` |
+| `switch.<name>_display` | `switch.display` |
+| `switch.<name>_auto_off` | `switch.auto_off` |
+| `select.<name>_night_light_level` | `select.nightlight` |
+
+So a profile can need roles our ESPHome devices do not: they join the
+contract like any other role.
+
+**Applying profiles:**
+- **When:** at start and on every device registry change. A new VeSync
+  purifier shows up in the device list on its own.
+- **Order:** our ESPHome profile first, then the other profiles, then
+  mapping by hand. A device is mapped once.
+- **Corrections:** the user can still change a role, add a feature's role or
+  custom sections. They are stored as overrides on top of the profile, so a
+  newer profile version updates the roles nobody changed.
+- **Turning off:** per device ("don't map this one") and per profile, in
+  Updates & config. Profiles are on by default.
+- **A flashed unit's old record.** After flashing, the device's VeSync
+  record stays in Home Assistant, unavailable for good. A profile does not
+  map a device whose entities are all unavailable while one of our ESPHome
+  devices of the same model exists. If both records carry the MAC address,
+  they are known to be the same unit. Otherwise the page asks, and links to
+  the old record so the user can delete it.
+
+**Writing a new profile:** a device page action, *Copy for a profile*,
+copies the device's registry entries (domain, translation key, unique id
+suffix, device_class, unit; no states and no account ids) for an issue.
+Each profile comes with such a dump from a real device as its test fixture.
+
 ## Mapped devices
 
 - **Storage:** a new Store `levoit_esphome.devices`, one record per HA
   device id:
-  - mapped devices: `{id, kind, device_id, title, controls, options,
-    custom}`;
+  - mapped devices: `{id, kind, device_id, title, source, controls,
+    options, custom}`, where `source` is a profile and its version, or
+    `hand`; for a profile, `controls` and `options` hold only the user's
+    overrides;
   - Levoit devices: `{device_id, custom}` only, as their roles and options
     come from their config and model.
-- **Suggestions:**
+- **Suggestions,** for mapping by hand:
   - fan → `fan.fan`;
   - sensor device_class pm25, pm1 or pm10 → the PM roles;
   - humidity and temperature → those roles;
@@ -202,17 +282,17 @@ config.
   - and so on.
 - **The device list** shows mapped devices next to Levoit devices, with a
   `kind` and without firmware fields. Model branches never apply to them:
-  their options do.
+  their options do, from their profile or set by hand.
 - **Renames and removals:** the mapping follows entity registry updates,
   and a role whose entity is gone shows as unmapped.
 - **What a mapped device gets:** device page sections for the roles and
   features it has, and its custom sections; cards and history; group
   membership (purifier groups now, humidifier groups when they come). Not
   updates, firmware or onboarding.
-- **Panel flow:**
+- **Panel flow,** for a device no profile knows:
   1. "Add a device".
-  2. Pick an HA device, from those with a fan or humidifier entity that are
-     not Levoit ESPHome devices and not this integration's own.
+  2. Pick an HA device, from those with a fan or humidifier entity that no
+     profile maps and that are not this integration's own.
   3. Pick the kind.
   4. Review the suggested roles and confirm: the required ones first, then
      the optional ones, then the features with their roles.
@@ -236,19 +316,26 @@ config.
 
 1. The contract table, the feature table and required-role checks in code,
    with no behaviour change.
-2. The device store and its websocket CRUD, with custom sections.
-3. Custom sections on Levoit devices: the row helpers take an entity id,
+2. Today's matching as the `levoit_esphome` profile, with no behaviour
+   change.
+3. The device store and its websocket CRUD, with custom sections.
+4. Custom sections on Levoit devices: the row helpers take an entity id,
    the page draws the sections, and an editor fills them. Useful on its
    own, and it builds the generic rows mapped devices need.
-4. Model branches as options (`top_speed_turbo`, `timer_needs_power`),
+5. Model branches as options (`top_speed_turbo`, `timer_needs_power`),
    filled from the model for Levoit devices.
-5. Mapped devices in the device list and `_device_dict` with `kind`; the
-   panel uses `kind`.
-6. Suggestion rules, features included.
-7. Panel mapping flow.
-8. Groups accept mapped purifiers (a test only, if PR 5 already covers it).
-9. Mapped humidifiers with `humidifier.humidifier`.
-10. User docs (`docs/entities.md` and a new page).
+6. Mapped devices in the device list and `_device_dict` with `kind` and
+   `source`; the panel uses `kind`.
+7. Mapped humidifiers: `humidifier.humidifier` and `number.mist_level`.
+8. The profile engine: matching, applying at start and on registry changes,
+   overrides, the switches, flashed units' old records, *Copy for a
+   profile*.
+9. The `levoit_vesync` profile, with fixtures from real devices.
+10. Groups accept mapped purifiers (a test only, if PR 6 already covers it).
+11. Mapping by hand: suggestion rules, features included.
+12. Mapping by hand: the panel flow.
+13. The `xiaomi` profile.
+14. User docs (`docs/entities.md` and a new page).
 
 Each PR comes with pytest tests, plus a `tests/*.mjs` test where it touches
 the panel.
@@ -260,11 +347,15 @@ the panel.
    seconds, AQI scales)?
 3. Later, may a role take an entity from another device, such as a room PM
    sensor?
-4. A Levoit on VeSync: mapped by hand, or recognised automatically?
-5. Philips: stays as it is, or becomes a mapped device?
+4. Profiles as data files (one per integration, with Python only for
+   conversions), or as Python? Data files could later let users try a
+   profile before it ships.
+5. Philips: stays as it is, or becomes a profile?
 6. Do custom rows belong on the cards, for example a toggle on the large
    card?
 7. May a custom row take an entity from another device, such as a room
    sensor?
 8. May a user correct a Levoit device's matched roles by hand, for entities
    whose names do not match?
+9. Xiaomi: many newer models are only in the custom `xiaomi_miot`
+   integration, not in `xiaomi_miio`. A profile for both?
