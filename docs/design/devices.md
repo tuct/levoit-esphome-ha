@@ -40,8 +40,12 @@ Decided so far:
   and a kind. Roles are suggested from domain and device_class, and the user
   confirms or corrects each one.
 - **What a mapped device gets:** the same device page, dashboard cards,
-  history and group membership as a Levoit device. Firmware and updates stay
-  Levoit-only.
+  history and group membership as a Levoit device.
+- **Updates show for every device that has one:** Room Climate shows an
+  available firmware update on the device page and in the mappings list,
+  for Levoit and other brands alike. Installing stays with whoever provides
+  the update: Levoit ESPHome builds and installs ours. See
+  [Updates](#updates).
 - **Role keys:** today's keys stay (`fan.fan`, `sensor.pm25`,
   `text_sensor.timer_duration_remaining`, …), so nothing has to migrate.
 - **Features:** what only some models have (Self clean, Drying, Warm mist,
@@ -283,6 +287,7 @@ Each profile comes with such a dump from a real device as its test fixture.
   - humidity and temperature → those roles;
   - problem or moisture binary sensors → tank candidates;
   - switches by name → display and child lock;
+  - an `update` entity of device_class firmware → `update.firmware`;
   - entities by name → the main role of a mappable feature (clean, dry,
     warm, night light), always for the user to confirm;
   - and so on.
@@ -293,8 +298,9 @@ Each profile comes with such a dump from a real device as its test fixture.
   and a role whose entity is gone shows as unmapped.
 - **What a mapped device gets:** device page sections for the roles and
   features it has, and its custom sections; cards and history; group
-  membership (purifier groups now, humidifier groups when they come). Not
-  updates, firmware or onboarding.
+  membership (purifier groups now, humidifier groups when they come); an
+  available update, when its integration offers one. Not onboarding or
+  builds.
 - **Panel flow,** for a device no profile knows:
   1. "Add a device".
   2. Pick an HA device, from those with a fan or humidifier entity that no
@@ -306,6 +312,44 @@ Each profile comes with such a dump from a real device as its test fixture.
 
   The mapping can be edited later. On a Levoit device's page, the same
   editor edits its custom sections only.
+
+## Updates
+
+Owners should see that a unit has a firmware update, whichever integration
+runs it. Home Assistant already has the entity for it: `update`, with an
+installed and a latest version, release notes and, where the integration
+can, Install.
+
+- **The role:** `update.firmware`, optional, for both kinds. It takes the
+  device's `update` entity of device_class firmware.
+- **Who fills it:**
+  - **`levoit_esphome`:** Levoit ESPHome's own update entity, which compares
+    the reported component version with the device's channel. It sits on
+    Levoit ESPHome's linked device, so the profile finds it by the shared
+    MAC connection and the unique id suffix `-firmware`. Not the ESPHome
+    integration's update entity, which follows the ESPHome version, not our
+    component.
+  - **Other profiles:** the integration's update entity, where it has one.
+    VeSync lists `update` among its platforms.
+  - **Mapping by hand:** suggested like any other role.
+- **Where it shows:**
+  - **Device page:** a firmware card with the installed and latest
+    versions and the release notes.
+  - **Mappings list and device list:** an *Update* badge on the device's
+    row.
+  - **Groups and cards:** not at first.
+- **Installing:** Room Climate never installs firmware itself. It calls
+  `update.install` on the role's entity when that entity supports Install,
+  so the integration that offers the update does the work:
+  - **Levoit ESPHome devices:** Install, which Levoit ESPHome turns into a
+    Device Builder build and an OTA, with its progress. Without Levoit
+    ESPHome installed there is no such entity, and the card says where
+    updates come from.
+  - **An entity without Install** (an app-only update, for example): the
+    card shows that an update is available and says to install it in the
+    maker's app.
+- **Not in Room Climate:** channels, builds and component versions stay in
+  Levoit ESPHome's *Updates & config*. The firmware card links there.
 
 ## Next on top (#87)
 
@@ -405,6 +449,9 @@ Two integrations, each installed on its own:
     entity ids and so their history, automations and dashboards.
   - **Cards:** Room Climate answers to the old `custom:levoit-*-card` names
     too.
+- **Updates cross the line through Home Assistant only:** Room Climate shows
+  Levoit ESPHome's update entity and calls `update.install` on it, and
+  Levoit ESPHome does the build. Neither imports the other.
   - A later Levoit ESPHome release removes the moved code.
 - **Room Climate 0.1.0** is the move itself, with no new behaviour; the PRs
   below follow it in `room-climate-ha`.
@@ -431,11 +478,13 @@ its 0.1.0:
    overrides, the switches, flashed units' old records, *Copy for a
    profile*.
 9. The `levoit_vesync` profile, with fixtures from real devices.
-10. Groups accept mapped purifiers (a test only, if PR 6 already covers it).
-11. Mapping by hand: suggestion rules, features included.
-12. Mapping by hand: the panel flow.
-13. The `xiaomi` profile.
-14. User docs (`docs/entities.md` and a new page).
+10. Updates: the `update.firmware` role in both profiles, the firmware card
+    and the *Update* badges, Install through `update.install`.
+11. Groups accept mapped purifiers (a test only, if PR 6 already covers it).
+12. Mapping by hand: suggestion rules, features included.
+13. Mapping by hand: the panel flow.
+14. The `xiaomi` profile.
+15. User docs (`docs/entities.md` and a new page).
 
 Each PR comes with pytest tests, plus a `tests/*.mjs` test where it touches
 the panel.
@@ -459,3 +508,6 @@ the panel.
    whose names do not match?
 9. Xiaomi: many newer models are only in the custom `xiaomi_miot`
    integration, not in `xiaomi_miio`. A profile for both?
+10. Which VeSync models get an `update` entity, and can it install, or does
+    it only report? That decides between Install and "install in the app"
+    on their firmware card.
