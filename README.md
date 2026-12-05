@@ -39,6 +39,26 @@ guides and photos.
 The Philips purifiers are listed and get updates, but have no device page,
 groups or dashboard cards yet.
 
+## Moving to Room Climate
+
+The device pages, dashboard cards, humidifier entities and purifier groups
+move to **[Room Climate](https://github.com/tuct/room-climate-ha)**, a new
+integration for purifiers and humidifiers of any brand. Levoit ESPHome keeps
+what only it does: *Add device*, the Device Builder and firmware updates.
+
+- **With Room Climate set up,** Levoit ESPHome (0.14 and later) leaves those
+  parts to it:
+  - Room Climate takes over the groups and humidifier entities with their
+    entity ids, so history, automations and dashboards keep working;
+  - the old `levoit-*-card` cards keep rendering;
+  - this sidebar page keeps *Updates & config* and *Add device*, and links
+    to Room Climate for the rest.
+- **Without Room Climate,** everything works as before. A repair issue says
+  where these parts are going: a later version removes them here.
+- **To go back,** delete Room Climate's entry: Levoit ESPHome sets the
+  groups and humidifiers up again, as they were before the move. Changes
+  made in Room Climate don't come back.
+
 ## Features
 
 ### Your purifiers at a glance

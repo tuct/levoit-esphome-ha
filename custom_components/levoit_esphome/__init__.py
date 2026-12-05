@@ -1,4 +1,8 @@
-"""Levoit ESPHome: updates for devices running the levoit / philips components."""
+"""Levoit ESPHome: updates for devices running the levoit / philips components.
+
+The device pages, cards, humidifier entities and purifier groups move to Room
+Climate; while it is set up they are left to it (handover.py).
+"""
 
 from __future__ import annotations
 
@@ -9,6 +13,7 @@ from homeassistant.helpers import (
     config_validation as cv,
     device_registry as dr,
     entity_registry as er,
+    issue_registry as ir,
 )
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.start import async_at_started
@@ -19,6 +24,13 @@ from .const import CONF_SHOW_PANEL, DOMAIN, SIGNAL_COORDINATOR
 from .coordinator import LevoitEsphomeCoordinator
 from .entity import subentry_for
 from .groups import GroupManager
+from .handover import (
+    ISSUE_MOVING,
+    async_follow_room_climate,
+    async_register_services,
+    async_update_issue,
+    room_climate_runs,
+)
 from .panel import (
     async_register_cards,
     async_register_panel,
@@ -43,8 +55,9 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """The panel's WebSocket commands."""
+    """The panel's WebSocket commands, and the entity_names service for Room Climate."""
     websocket.async_register(hass)
+    async_register_services(hass)
     return True
 
 
@@ -93,13 +106,15 @@ async def _async_reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LevoitEsphomeConfigEntry) -> bool:
-    """Set up from a config entry."""
+    """Set up from a config entry; with Room Climate, without what it runs now."""
     _async_drop_via_device(hass, entry)
     coordinator = LevoitEsphomeCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    coordinator.handed_over = handed_over = room_climate_runs(hass)
     coordinator.groups = GroupManager(hass, coordinator)
-    await coordinator.groups.async_load()
+    if not handed_over:  # handed over: no groups, so no group entities
+        await coordinator.groups.async_load()
     _async_move_to_subentries(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     # purifier groups run once the fans and sensors are set up
@@ -107,8 +122,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LevoitEsphomeConfigEntry
     entry.async_on_unload(coordinator.groups.async_stop_with_hass())
     entry.async_on_unload(async_at_started(hass, coordinator.groups.async_start))
     entry.async_on_unload(entry.add_update_listener(_async_reload))
-    await async_register_cards(hass)
-    entry.async_on_unload(lambda: async_remove_cards(hass))
+    entry.async_on_unload(async_follow_room_climate(hass, entry, handed_over))
+    async_update_issue(hass, handed_over)
+    if not handed_over:  # Room Climate's cards answer to our names too
+        await async_register_cards(hass)
+        entry.async_on_unload(lambda: async_remove_cards(hass))
     if entry.options.get(CONF_SHOW_PANEL):
         await async_register_panel(hass)
         # kept for a reload (a device added, an option changed): see async_remove_panel
@@ -140,6 +158,7 @@ async def async_remove_config_entry_device(
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Deleted: the sidebar entry goes now, not after the grace of an unload."""
     async_remove_panel(hass)
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_MOVING)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: LevoitEsphomeConfigEntry) -> bool:

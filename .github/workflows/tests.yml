@@ -37,3 +37,10 @@ jobs:
 
       - name: pytest
         run: pytest -v
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+
+      - name: frontend
+        run: node --test tests/frontend_*.mjs

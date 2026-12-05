@@ -105,7 +105,9 @@ async def async_setup_entry(
     entry: LevoitEsphomeConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up a humidifier per device whose model is a humidifier."""
+    """Set up a humidifier per device whose model is a humidifier (not for Room Climate)."""
+    if entry.runtime_data.handed_over:
+        return
     entry.async_on_unload(
         async_add_per_device(
             entry.runtime_data,

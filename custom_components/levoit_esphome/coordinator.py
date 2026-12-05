@@ -274,6 +274,9 @@ class LevoitEsphomeCoordinator(DataUpdateCoordinator[LevoitData]):
         self._auto_add_task: asyncio.Task[None] | None = None
         # purifier groups; set up with the entry
         self.groups: GroupManager
+        # Room Climate runs the groups, humidifiers, cards and device pages
+        # (handover.py): the groups stay empty, no humidifier entities
+        self.handed_over = False
 
     @property
     def device_builder(self) -> DeviceBuilder | None:
