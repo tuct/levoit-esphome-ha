@@ -1,6 +1,6 @@
-# Entities per purifier
+# Entities per device
 
-Per purifier, on a device of the same name (its *Visit* link opens the ESPHome Device Builder); Home Assistant lists the purifier's
+Per device, on a device of the same name (its *Visit* link opens the ESPHome Device Builder); Home Assistant lists the unit's
 ESPHome device under *Linked devices* (same MAC address). Since Home Assistant
 2026.8 an integration cannot add entities to another integration's device.
 
@@ -30,39 +30,6 @@ Installing and compiling need the config.
 | **Device Builder config** | The config file the device is built from |
 | **Config type** | `original` / `xiao_c3` / `c3` / `s3`: made from a template; `custom`: your own config |
 
-## Humidifier
-
-ESPHome has no humidifier entity, so a humidifier's ESPHome device shows a
-fan, a target humidity number and a humidity sensor. For the Levoit
-humidifiers the integration adds a **humidifier** entity (named like the
-device) that puts them together, for Home Assistant's humidifier card, voice
-assistants and HomeKit. It only calls the ESPHome entities' own services.
-
-| Humidifier | From the ESPHome entity |
-|---|---|
-| On / off | the fan |
-| Target humidity, its range | the target number (*Target Humidity*; *Humidity Target* on the Superior 6000S, *Target Humidity Preset* on the LV600S) |
-| Current humidity | *Humidity* |
-| Mode, available modes | the fan's presets: Manual / Auto (OasisMist 450S), Manual / Sleep / Auto (Classic 300S), Manual / Sleep / Humidity (LV600S), the Superior 6000S's presets |
-| Action | off, *drying* while *Drying* is on (Superior 6000S), *humidifying* or *idle* from *Humidifying* |
-
-A new target switches a running humidifier to the mode that follows it first,
-as the app does: **Auto** on the OasisMist 450S, **Humidity** on the Superior
-6000S and the LV600S. The Classic 300S stays in Auto or Sleep and goes to
-Auto from Manual. A humidifier that is off only gets the new target, so
-moving the slider does not start it; the Classic 300S's component refuses a
-target while off, and the number goes back.
-
-The OasisMist 450S reports an empty tank for about 9 seconds, then switches
-itself off and stops reporting it. The humidifier entity keeps it in its
-`out_of_water` attribute, also over a restart of Home Assistant, until the tank
-is taken out or the unit mists again. The sidebar page and the cards show
-*Tank empty* from it.
-
-The entities are found by their names, as on the device page: the names in
-the device's config when the integration has read one, else the names the
-[tuct/levoit](https://github.com/tuct/levoit) configs use.
-
 A newer **ESPHome** version is already offered by Home Assistant's own ESPHome
 firmware update; this integration adds the component version.
 
@@ -77,5 +44,8 @@ Each update shows the installed and the latest version, with the release notes
 (stable) or a link to the new commits (main):
 
 <img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/update-dialog.png" width="380" alt="The Component firmware update of a purifier: installed 1.3.0, latest 1.7.2, with the release notes, installing">
+
+The humidifier entity of the Levoit humidifiers, and the purifier groups'
+entities, are [Room Climate's](https://github.com/tuct/room-climate-ha/blob/main/docs/entities.md).
 
 [← Back to the README](../README.md)
