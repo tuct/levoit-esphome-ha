@@ -83,18 +83,20 @@ entities moved to [Room Climate](https://github.com/tuct/room-climate-ha), so
 they can work for every brand. Levoit ESPHome keeps *Add device* and the
 firmware updates.
 
-- **Install Room Climate** to keep using them:
-  [its installation](https://github.com/tuct/room-climate-ha#installation).
-  Neither integration needs the other.
-- **Your groups, entities and dashboards come along.** Room Climate's first
-  start reads your groups, the group and humidifier entities keep their
-  entity ids and history, and the `custom:levoit-*-card` cards keep working.
-- **From 0.14,** once Room Climate is set up, Levoit ESPHome no longer sets
-  them up itself. Its sidebar page keeps *Updates & config* and *Add device*.
-  Without Room Climate they work as before, with a repair issue pointing to
-  it.
-- **Updates stay here.** A device with an update shows an *Update* chip in
-  Room Climate, which opens *Updates & config* here.
+- **Update to 0.14 or later first, then install Room Climate**
+  ([its installation](https://github.com/tuct/room-climate-ha#installation)).
+  Room Climate won't start next to an older version, so that two
+  integrations never run the same groups.
+- **From 0.14, Levoit ESPHome hands over** while Room Climate is set up, and
+  takes over again if Room Climate is deleted or disabled. Without Room
+  Climate it works as before, with a repair issue pointing to it.
+- **Your groups, entities and dashboards come along.** Room Climate reads
+  your groups. The group and humidifier entities, and the groups' devices,
+  keep their entity ids, areas and names, so history and automations keep
+  working. The `custom:levoit-*-card` cards keep working too.
+- **Updates and *Add device* stay here.** Each unit's device keeps its
+  firmware entities, and the sidebar page keeps *Updates & config*. A device
+  with an update shows an *Update* chip in Room Climate, which opens it.
 
 [Moving over](https://github.com/tuct/room-climate-ha#coming-from-levoit-esphome)
 
@@ -113,7 +115,8 @@ firmware updates.
 4. **Optional:** turn on **Configure → Show in the sidebar** for the
    *Levoit ESPHome* page, with *Updates & config* and *Add device*.
 5. **For the pages, cards and groups:** install
-   [Room Climate](https://github.com/tuct/room-climate-ha#installation).
+   [Room Climate](https://github.com/tuct/room-climate-ha#installation),
+   with this integration at 0.14 or later.
 
 ## Requirements
 
