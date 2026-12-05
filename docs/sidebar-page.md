@@ -38,7 +38,9 @@ clean, sleep, then daytime mode), *Quiet period* (Eleva 300X, start and end as
 times), *Timer* (quick picks and the time left; on the Vital Pet Pro only
 while it is on, as its ESP runs the timer and clears it at power off),
 *Display & panel*, *Self clean* (Vital Pet Pro: start or pause the pre-filter
-clean, and its time left), *Filter* (life %, lifetime, reset) and *Info*. For
+clean, and its time left; auto clean off, every day at a set time, or at that
+time once a set % of the filter is used since the last clean, with that use so
+far), *Filter* (life %, lifetime, reset) and *Info*. For
 the Core 200S / 300S / 400S / 600S, Vital 100S / 200S, Vital Pet Pro, Everest
 Air and Eleva 300X, and the humidifiers (below);
 other models link to Home Assistant's device page. It needs no Device Builder config: the settings are

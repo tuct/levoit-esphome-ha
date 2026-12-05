@@ -997,6 +997,15 @@ class LevoitEsphomePanel extends HTMLElement {
       await this._callService("light", "turn_on", light.dataset.light, args);
       return;
     }
+    const timeInput = ev.target.closest("input[data-time]");
+    if (timeInput) {
+      // a time entity (Vital Pet Pro auto clean): "HH:MM" from the input
+      const value = timeInput.value;
+      timeInput.blur(); // let the page render the new value
+      if (/^\d{2}:\d{2}$/.test(value))
+        await this._callService("time", "set_value", timeInput.dataset.time, { time: `${value}:00` });
+      return;
+    }
     const input = ev.target.closest("input[data-number]");
     if (input) {
       // device page slider or time: set the number entity
@@ -4191,7 +4200,9 @@ class LevoitEsphomePanel extends HTMLElement {
 
   // Vital Pet Pro: the pre-filter self clean, 12 minutes at speed 1. Off pauses
   // it, and so does a change of the fan; on resumes a paused run while the time
-  // it had left has not passed, later it starts over.
+  // it had left has not passed, later it starts over. Auto clean starts it, run
+  // by the ESP: every day at the set time, or at that time once the filter has
+  // been used by the set % since the last clean.
   _selfCleanSection() {
     const clean = this._state("switch.self_clean");
     if (!clean) return "";
@@ -4203,11 +4214,37 @@ class LevoitEsphomePanel extends HTMLElement {
       : paused
         ? "Paused; on resumes it"
         : "Cleans the pre-filter for 12 minutes";
+    const mode = this._state("select.auto_clean_mode");
+    const when = this._state("datetime.auto_clean_time");
+    const auto = this._usable(mode) ? mode.state : "Off";
+    const autoHint = {
+      Schedule: "Every day at the set time",
+      Auto: "At the set time, once the filter has been used enough since the last clean",
+    }[auto] || "Starts a clean by itself";
+    const time = when
+      ? `<input type="time" value="${esc(this._usable(when) ? String(when.state).slice(0, 5) : "")}" data-time="${esc(
+          when.entity_id,
+        )}" ${this._usable(when) ? "" : "disabled"}>`
+      : "";
     return this._section("Self clean", [
       this._toggle("switch.self_clean", "Self clean", hint),
       (running || paused) && left > 0
         ? this._readout("sensor.self_clean_remaining", "Time left", {
             format: (v) => formatMinutes(Math.ceil(Number(v) / 60)),
+          })
+        : "",
+      this._choices("select.auto_clean_mode", "Auto clean", autoHint, {
+        labels: { Schedule: "Every day", Auto: "By filter use" },
+      }),
+      auto !== "Off" && when ? this._setting("At", "", time) : "",
+      auto === "Auto"
+        ? this._stepper("number.auto_clean_after", "Once used", "Of the filter, since the last clean", {
+            format: (v) => `${formatNumber(v)} %`,
+          })
+        : "",
+      auto === "Auto"
+        ? this._readout("sensor.auto_clean_filter_used", "Used since the last clean", {
+            format: (v) => `${formatNumber(Math.round(Number(v) * 10) / 10)} %`,
           })
         : "",
     ]);

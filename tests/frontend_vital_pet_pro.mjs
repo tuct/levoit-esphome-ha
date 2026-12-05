@@ -70,3 +70,45 @@ test("TVOC shows with its level word", () => {
   })._hero();
   assert.match(hero, /<div class="t-label">TVOC<\/div><div class="t-val">120<span class="aqi-badge q2">Good<\/span>/);
 });
+
+// auto clean, run by the ESP: the mode, its time, and in Auto the % and the use so far
+function autoClean(mode) {
+  return petPro({
+    "switch.self_clean": ["off"],
+    "select.auto_clean_mode": [mode, { options: ["Off", "Schedule", "Auto"] }],
+    "datetime.auto_clean_time": ["21:30:00"],
+    "number.auto_clean_after": ["10", { min: 5, max: 50, step: 5, unit_of_measurement: "%" }],
+    "sensor.auto_clean_filter_used": ["3.46", { unit_of_measurement: "%" }],
+  })._selfCleanSection();
+}
+
+test("auto clean off: the choice only", () => {
+  const html = autoClean("Off");
+  assert.match(html, /Auto clean/);
+  assert.match(html, />Every day</);
+  assert.match(html, />By filter use</);
+  assert.match(html, /Starts a clean by itself/);
+  assert.doesNotMatch(html, /type="time"/);
+  assert.doesNotMatch(html, /Once used/);
+});
+
+test("auto clean every day: the time, no %", () => {
+  const html = autoClean("Schedule");
+  assert.match(html, /Every day at the set time/);
+  assert.match(html, /<input type="time" value="21:30" data-time="datetime.auto_clean_time" >/);
+  assert.doesNotMatch(html, /Once used/);
+});
+
+test("auto clean by filter use: the time, the % and the use since the last clean", () => {
+  const html = autoClean("Auto");
+  assert.match(html, /type="time" value="21:30"/);
+  assert.match(html, /Once used/);
+  assert.match(html, /10 %/);
+  assert.match(html, /Used since the last clean/);
+  assert.match(html, /3\.5 %/);
+});
+
+test("no auto clean entities, the section as before", () => {
+  const html = petPro({ "switch.self_clean": ["off"] })._selfCleanSection();
+  assert.doesNotMatch(html, /Auto clean/);
+});
