@@ -43,7 +43,8 @@ Decided so far:
   history and group membership as a Levoit device.
 - **Updates show for every device that has one:** Room Climate shows an
   available firmware update on the device page and in the mappings list,
-  for Levoit and other brands alike. Installing stays with whoever provides
+  for Levoit and other brands alike. Its status and its install action are
+  mappable like any other feature. Installing stays with whoever provides
   the update: Levoit ESPHome builds and installs ours. See
   [Updates](#updates).
 - **Role keys:** today's keys stay (`fan.fan`, `sensor.pm25`,
@@ -164,6 +165,7 @@ device page.
 | Drying | humidifier | `binary_sensor.dry_active` | `select.dry_level`, `switch.auto_dry_power_off`, `switch.auto_dry_water_empty` | Superior 6000S | yes |
 | Night light (a `light`: on, brightness, colour as it supports them) | humidifier | `light.nightlight` | | OasisMist 450S | yes |
 | Cleaning reminder | humidifier | `switch.cleaning_reminder` | `number.cleaning_interval`, `binary_sensor.cleaning_due`, `button.cleaning_done` | OasisMist 450S | yes |
+| Firmware update (see [Updates](#updates)) | both | `update.firmware`, or `binary_sensor.update_available` | `sensor.firmware_version`, `sensor.firmware_latest`, `button.firmware_install` | all, through Levoit ESPHome's update entity | yes |
 
 The rest of the page (display and panel, timer, filter, water, info) stays
 role by role, as today.
@@ -288,6 +290,8 @@ Each profile comes with such a dump from a real device as its test fixture.
   - problem or moisture binary sensors → tank candidates;
   - switches by name → display and child lock;
   - an `update` entity of device_class firmware → `update.firmware`;
+    otherwise binary sensors and buttons of device_class update → the
+    update status and action;
   - entities by name → the main role of a mappable feature (clean, dry,
     warm, night light), always for the user to confirm;
   - and so on.
@@ -320,8 +324,23 @@ runs it. Home Assistant already has the entity for it: `update`, with an
 installed and a latest version, release notes and, where the integration
 can, Install.
 
-- **The role:** `update.firmware`, optional, for both kinds. It takes the
-  device's `update` entity of device_class firmware.
+Firmware update is a feature for both kinds, and mappable. The page shows
+its status and offers its action.
+
+| Role | Domain | Part | Meaning |
+|---|---|---|---|
+| `update.firmware` | `update` | status and action | the device's update entity of device_class firmware: installed and latest version, release notes, Install where supported |
+| `binary_sensor.update_available` | `binary_sensor` | status | on while an update is available (device_class update) |
+| `sensor.firmware_version` | `sensor` | status | the installed version |
+| `sensor.firmware_latest` | `sensor` | status | the latest version, where the device reports it |
+| `button.firmware_install` | `button` | action | starts the update (device_class update) |
+
+- **Main role:** `update.firmware`, or `binary_sensor.update_available` for
+  a device without an update entity. Either one makes the section show.
+- **One or the other:** with `update.firmware` mapped, the other roles are
+  not offered, because the entity already carries status and action. Without
+  it, status and action are mapped separately. A device that reports only
+  its version gets a version row in Info and no update section.
 - **Who fills it:**
   - **`levoit_esphome`:** Levoit ESPHome's own update entity, which compares
     the reported component version with the device's channel. It sits on
@@ -330,26 +349,32 @@ can, Install.
     integration's update entity, which follows the ESPHome version, not our
     component.
   - **Other profiles:** the integration's update entity, where it has one.
-    VeSync lists `update` among its platforms.
-  - **Mapping by hand:** suggested like any other role.
+    VeSync lists `update` among its platforms. Otherwise the status and
+    action entities it has.
+  - **Mapping by hand:** suggested like any other role: an `update` entity
+    of device_class firmware, a binary sensor or button of device_class
+    update, and sensors named like a firmware version. The user confirms
+    each one.
 - **Where it shows:**
-  - **Device page:** a firmware card with the installed and latest
-    versions and the release notes.
+  - **Device page:** a firmware section with the status (up to date, or the
+    installed and latest versions, with release notes where the entity has
+    them) and the action.
   - **Mappings list and device list:** an *Update* badge on the device's
     row.
   - **Groups and cards:** not at first.
-- **Installing:** Room Climate never installs firmware itself. It calls
-  `update.install` on the role's entity when that entity supports Install,
-  so the integration that offers the update does the work:
+- **Installing:** Room Climate never installs firmware itself. The action
+  calls `update.install` on `update.firmware` when that entity supports
+  Install, or presses `button.firmware_install`, so the integration that
+  offers the update does the work:
   - **Levoit ESPHome devices:** Install, which Levoit ESPHome turns into a
     Device Builder build and an OTA, with its progress. Without Levoit
     ESPHome installed there is no such entity, and the card says where
     updates come from.
-  - **An entity without Install** (an app-only update, for example): the
-    card shows that an update is available and says to install it in the
-    maker's app.
+  - **No action** (an update entity without Install, or status roles and no
+    button; an app-only update, for example): the section shows that an
+    update is available and says to install it in the maker's app.
 - **Not in Room Climate:** channels, builds and component versions stay in
-  Levoit ESPHome's *Updates & config*. The firmware card links there.
+  Levoit ESPHome's *Updates & config*. The firmware section links there.
 
 ## Next on top (#87)
 
@@ -478,8 +503,9 @@ its 0.1.0:
    overrides, the switches, flashed units' old records, *Copy for a
    profile*.
 9. The `levoit_vesync` profile, with fixtures from real devices.
-10. Updates: the `update.firmware` role in both profiles, the firmware card
-    and the *Update* badges, Install through `update.install`.
+10. Updates: the Firmware update feature with its status and action roles,
+    filled by both profiles; the firmware section and the *Update* badges;
+    the action through `update.install` or the mapped button.
 11. Groups accept mapped purifiers (a test only, if PR 6 already covers it).
 12. Mapping by hand: suggestion rules, features included.
 13. Mapping by hand: the panel flow.
@@ -510,4 +536,4 @@ the panel.
    integration, not in `xiaomi_miio`. A profile for both?
 10. Which VeSync models get an `update` entity, and can it install, or does
     it only report? That decides between Install and "install in the app"
-    on their firmware card.
+    in their firmware section.
