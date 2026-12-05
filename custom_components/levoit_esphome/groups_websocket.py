@@ -36,6 +36,7 @@ if TYPE_CHECKING:
     from .coordinator import LevoitEsphomeCoordinator
 
 ERR_NOT_LOADED = "not_loaded"
+ERR_HANDED_OVER = "handed_over"
 
 
 @callback
@@ -51,11 +52,15 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_cards)
 
 
-def _manager(hass: HomeAssistant) -> GroupManager | None:
+def _coordinator(hass: HomeAssistant) -> LevoitEsphomeCoordinator | None:
     entries = hass.config_entries.async_loaded_entries(DOMAIN)
-    if not entries:
+    return entries[0].runtime_data if entries else None
+
+
+def _manager(hass: HomeAssistant) -> GroupManager | None:
+    """The groups; None without the entry, or with Room Climate running them."""
+    if (coordinator := _coordinator(hass)) is None or coordinator.handed_over:
         return None
-    coordinator: LevoitEsphomeCoordinator = entries[0].runtime_data
     return coordinator.groups
 
 
@@ -63,7 +68,12 @@ def _manager_or_error(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> GroupManager | None:
     if (manager := _manager(hass)) is None:
-        connection.send_error(msg["id"], ERR_NOT_LOADED, "Levoit ESPHome is not set up")
+        if (coordinator := _coordinator(hass)) is not None and coordinator.handed_over:
+            connection.send_error(
+                msg["id"], ERR_HANDED_OVER, "Room Climate runs the purifier groups now"
+            )
+        else:
+            connection.send_error(msg["id"], ERR_NOT_LOADED, "Levoit ESPHome is not set up")
     return manager
 
 

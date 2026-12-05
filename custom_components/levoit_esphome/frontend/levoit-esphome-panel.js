@@ -70,6 +70,12 @@ const CHANNEL_LABELS = {
   local: "Local",
 };
 
+// Room Climate (tuct/room-climate-ha) has the devices' pages, the cards and the
+// purifier groups now. Set up, it runs them: its panel shows them, this one
+// keeps Add device and the updates.
+const ROOM_CLIMATE_PATH = "/room-climate";
+const ROOM_CLIMATE_URL = "https://github.com/tuct/room-climate-ha";
+
 const ICONS = {
   menu: "M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z",
   refresh:
@@ -542,6 +548,25 @@ class LevoitEsphomePanel extends HTMLElement {
     return this._route?.prefix || "/levoit-esphome";
   }
 
+  // With Room Climate set up, where this view is now (null: it stays here).
+  // The devices list goes to Updates & config; a device's page and the groups
+  // to the same route in Room Climate's panel.
+  _movedTo() {
+    if (!this._data?.room_climate) return null;
+    if (this._view === "overview") return `${this._base}/config`;
+    if (this._view === "device" && this._pageName)
+      return `${ROOM_CLIMATE_PATH}/device/${encodeURIComponent(this._pageName)}`;
+    if (["groups", "group", "groupdetail"].includes(this._view))
+      return `${ROOM_CLIMATE_PATH}${this._route?.path || "/groups"}`;
+    return null;
+  }
+
+  // Without Room Climate: where the device pages and the groups are going
+  _movingNote() {
+    if (!this._data || this._data.room_climate) return "";
+    return `<div class="muted overview-note">The device pages, dashboard cards and purifier groups move to <a href="${ROOM_CLIMATE_URL}" target="_blank" rel="noreferrer">Room Climate</a>. Install it from HACS: it takes them over with their entity ids, and a later version removes them here.</div>`;
+  }
+
   async _loadPage() {
     const name = this._pageName;
     this._pageLoading = true;
@@ -644,6 +669,11 @@ class LevoitEsphomePanel extends HTMLElement {
   _navigate(path) {
     history.pushState(null, "", path);
     window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+  }
+
+  _replace(path) {
+    history.replaceState(null, "", path);
+    window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
   }
 
   _toast(message) {
@@ -1362,6 +1392,11 @@ class LevoitEsphomePanel extends HTMLElement {
 
   _render() {
     if (!this.shadowRoot) return;
+    const moved = this._movedTo();
+    if (moved) {
+      this._replace(moved);
+      return;
+    }
     // do not pull an open dropdown or a slider being dragged away from under the pointer
     // (or the history chart someone steps through with the arrow keys)
     // and never between pressing and releasing a button (see _pressing)
@@ -1389,15 +1424,19 @@ class LevoitEsphomePanel extends HTMLElement {
       this._page?.title || this._device(this._pageName)?.title || this._pageName || "";
     const updates = (this._data?.devices || []).filter((d) => d.update_available).length;
     const onDevices = !onConfig && !onGroups;
+    const updatesBadge = updates ? `<span class="tab-badge" title="${updates} with an update">${updates}</span>` : "";
     const tabs =
       onPage || onEditor || onDetail || onAdd
         ? ""
-        : `<div class="tabs" role="tablist">
+        : this._data?.room_climate
+          ? `<div class="tabs" role="tablist">
+          <button class="tab on" role="tab" aria-selected="true" data-action="navigate" data-path="${esc(this._base)}/config">Updates &amp; config${updatesBadge}</button>
+          <button class="tab" role="tab" aria-selected="false" data-action="navigate" data-path="${ROOM_CLIMATE_PATH}" title="The devices, their pages and the purifier groups">Room Climate</button>
+        </div>`
+          : `<div class="tabs" role="tablist">
           <button class="tab${onDevices ? " on" : ""}" role="tab" aria-selected="${onDevices}" data-action="navigate" data-path="${esc(this._base)}">Devices</button>
           <button class="tab${onGroups ? " on" : ""}" role="tab" aria-selected="${onGroups}" data-action="navigate" data-path="${esc(this._groupsPath())}">Purifier groups</button>
-          <button class="tab${onConfig ? " on" : ""}" role="tab" aria-selected="${onConfig}" data-action="navigate" data-path="${esc(this._base)}/config">Updates &amp; config${
-            updates ? `<span class="tab-badge" title="${updates} with an update">${updates}</span>` : ""
-          }</button>
+          <button class="tab${onConfig ? " on" : ""}" role="tab" aria-selected="${onConfig}" data-action="navigate" data-path="${esc(this._base)}/config">Updates &amp; config${updatesBadge}</button>
         </div>`;
     // the view first: the editor makes its draft, which the toolbar shows
     const view = onPage
@@ -2432,7 +2471,7 @@ class LevoitEsphomePanel extends HTMLElement {
           this._base,
         )}/config" data-action="navigate" data-path="${esc(this._base)}/config">Updates &amp; config</a></div>`
       : "";
-    return `${this._overviewSummary(devices)}${cards}${waiting}`;
+    return `${this._overviewSummary(devices)}${cards}${waiting}${this._movingNote()}`;
   }
 
   // "2 running · 4 off · 1 offline", and the device with the worst air
@@ -2764,7 +2803,7 @@ class LevoitEsphomePanel extends HTMLElement {
               : "Put purifiers that share a room in a group: the worst air sensor sets the speed of all of them."
           }</p>
         </div>`;
-    return `${head}${body}${this._suggestions()}`;
+    return `${head}${body}${this._suggestions()}${this._movingNote()}`;
   }
 
   // the group the purifier with this fan entity is in

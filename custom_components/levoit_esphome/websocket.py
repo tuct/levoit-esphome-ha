@@ -189,6 +189,8 @@ def snapshot(hass: HomeAssistant, coordinator: LevoitEsphomeCoordinator) -> dict
         "checked_at": _iso(coordinator.heads_checked_at),
         "last_update_success": coordinator.last_update_success,
         "builder_url": builder_page_url(coordinator.device_builder),
+        # Room Climate has the device pages and groups: the panel links there
+        "room_climate": coordinator.handed_over,
     }
 
 

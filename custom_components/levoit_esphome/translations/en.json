@@ -253,5 +253,17 @@
         "main": "Main (every merge)"
       }
     }
+  },
+  "issues": {
+    "moving_to_room_climate": {
+      "title": "Device pages, cards and purifier groups move to Room Climate",
+      "description": "The device pages, the dashboard cards, the humidifier entities and the purifier groups move to Room Climate, a new integration for purifiers and humidifiers of any brand. A later version of Levoit ESPHome removes them here.\n\nInstall Room Climate from HACS and add it under Settings > Devices & services. It takes the groups and humidifiers over with their entity ids, so history, automations and dashboards keep working. Levoit ESPHome keeps Add device, the Device Builder and the firmware updates.\n\nUntil then, everything works as before."
+    }
+  },
+  "services": {
+    "entity_names": {
+      "name": "Entity names",
+      "description": "For Room Climate: per device (by MAC address), the names its Device Builder config gives the levoit component's entities."
+    }
   }
 }
