@@ -62,6 +62,8 @@ PLATFORM_DOMAINS = {
     "binary_sensor": "binary_sensor",
     "sensor": "sensor",
     "text_sensor": "sensor",
+    # a time of day (type: time); its key is the entry's `setting:`
+    "datetime": "time",
 }
 
 # key -> names in the tuct/levoit device configs, current first
@@ -125,6 +127,11 @@ DEFAULT_NAMES: dict[str, tuple[str, ...]] = {
     "switch.self_clean": ("Self Clean",),
     "sensor.self_clean_remaining": ("Self Clean Remaining",),
     "binary_sensor.self_clean_paused": ("Self Clean Paused",),
+    # and its auto clean, run by the ESP
+    "select.auto_clean_mode": ("Auto Clean Mode",),
+    "datetime.auto_clean_time": ("Auto Clean Time",),
+    "number.auto_clean_after": ("Auto Clean After",),
+    "sensor.auto_clean_filter_used": ("Filter Used Since Clean",),
     # Info
     "binary_sensor.cover_open": ("Cover Open",),
     "text_sensor.error_message": ("Error",),
@@ -219,7 +226,12 @@ def config_names(config: Mapping[str, Any]) -> dict[str, str]:
         for entry in entries:
             if not isinstance(entry, dict) or entry.get("platform") != "levoit":
                 continue
-            kind = "fan" if platform == "fan" else entry.get("type")
+            if platform == "fan":
+                kind = "fan"
+            elif platform == "datetime":
+                kind = entry.get("setting")
+            else:
+                kind = entry.get("type")
             name = entry.get("name")
             if isinstance(kind, str) and isinstance(name, str) and name:
                 names[f"{platform}.{kind}"] = name

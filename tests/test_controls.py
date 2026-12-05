@@ -71,6 +71,10 @@ def test_config_names() -> None:
             {"platform": "template", "name": "Other"},
         ],
         "text_sensor": [{"platform": "levoit", "type": "esp_version", "name": "ESP Version"}],
+        # a time entity: `type` is the datetime kind, the key is `setting`
+        "datetime": [
+            {"platform": "levoit", "type": "TIME", "setting": "auto_clean_time", "name": "Clean At"}
+        ],
         "api": {"encryption": {"key": "secret"}},
     }
     assert config_names(config) == {
@@ -78,6 +82,7 @@ def test_config_names() -> None:
         "light.nightlight": "Glow",
         "select.auto_mode": "Auto",
         "text_sensor.esp_version": "ESP Version",
+        "datetime.auto_clean_time": "Clean At",
     }
 
 
@@ -184,6 +189,10 @@ async def test_vital_pet_pro_page(hass: HomeAssistant, hass_ws_client: WebSocket
             "binary_sensor.filter_low": "Filter Low",
             "binary_sensor.self_clean_paused": "Self Clean Paused",
             "button.filter_reset": "Filter Reset",
+            "select.auto_clean_mode": "Auto Clean Mode",
+            "time.auto_clean_time": "Auto Clean Time",
+            "number.auto_clean_after": "Auto Clean After",
+            "sensor.filter_used_since_clean": "Filter Used Since Clean",
         },
     )
     await _setup(hass)
@@ -213,6 +222,10 @@ async def test_vital_pet_pro_page(hass: HomeAssistant, hass_ws_client: WebSocket
         "binary_sensor.filter_low": "binary_sensor.filter_low",
         "binary_sensor.self_clean_paused": "binary_sensor.self_clean_paused",
         "button.reset_filter_stats": "button.filter_reset",
+        "select.auto_clean_mode": "select.auto_clean_mode",
+        "datetime.auto_clean_time": "time.auto_clean_time",
+        "number.auto_clean_after": "number.auto_clean_after",
+        "sensor.auto_clean_filter_used": "sensor.filter_used_since_clean",
     }
     assert {key: controls.get(key) for key in expected} == {
         key: ids[name] for key, name in expected.items()
