@@ -41,6 +41,7 @@ from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_time_interval,
 )
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -82,12 +83,21 @@ from .versions import (
     parse_reported,
 )
 
+
+def _no_value(state: State | None) -> bool:
+    return state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+
+
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
 
     from .groups import GroupManager
 
 _LOGGER = logging.getLogger(__name__)
+
+# the last version each device reported, by MAC: shown while it is offline
+REPORTED_STORAGE_KEY = f"{DOMAIN}.reported"
+REPORTED_STORAGE_VERSION = 1
 
 ESPHOME_DOMAIN = "esphome"
 ESPHOME_API_PORT = 6053
@@ -257,6 +267,13 @@ class LevoitEsphomeCoordinator(DataUpdateCoordinator[LevoitData]):
         # unavailable (device restarting).
         self._sensors: dict[str, _FoundSensors] = {}
         self._tracked: frozenset[str] = frozenset()
+        # the tracked version and model sensors; the others count when they come back
+        self._version_ids: frozenset[str] = frozenset()
+        # last version reported per MAC, kept across restarts (REPORTED_STORAGE_KEY)
+        self._reported_store: Store[dict[str, dict[str, Any]]] = Store(
+            hass, REPORTED_STORAGE_VERSION, REPORTED_STORAGE_KEY
+        )
+        self._last_reported: dict[str, Reported] = {}
         self._unsub_states: CALLBACK_TYPE | None = None
         # Device Builders before 2026.6 have no build queue: one compile at a time.
         self.build_lock = asyncio.Lock()
@@ -282,6 +299,35 @@ class LevoitEsphomeCoordinator(DataUpdateCoordinator[LevoitData]):
     def device_builder(self) -> DeviceBuilder | None:
         """Home Assistant's Device Builder connection."""
         return async_get_device_builder(self.hass)
+
+    async def _async_setup(self) -> None:
+        """Load the versions the devices reported last."""
+        stored = await self._reported_store.async_load() or {}
+        self._last_reported = {
+            mac: Reported(release=v["release"], commit=v.get("commit"), dirty=v.get("dirty", False))
+            for mac, v in stored.items()
+            if isinstance(v, dict) and v.get("release")
+        }
+
+    @callback
+    def _last_version(self, mac: str, reported: Reported | None) -> Reported | None:
+        """The version the device reports, else the one it reported last (offline).
+
+        After a restart an offline device's sensors have no value; its update
+        entity shows the version it ran last instead of unknown.
+        """
+        if reported is None:
+            return self._last_reported.get(mac)
+        if self._last_reported.get(mac) != reported:
+            self._last_reported[mac] = reported
+            self._reported_store.async_delay_save(
+                lambda: {
+                    mac: {"release": r.release, "commit": r.commit, "dirty": r.dirty}
+                    for mac, r in self._last_reported.items()
+                },
+                5,
+            )
+        return reported
 
     async def _async_update_data(self) -> LevoitData:
         builder = self.device_builder
@@ -534,7 +580,7 @@ class LevoitEsphomeCoordinator(DataUpdateCoordinator[LevoitData]):
                 title=device.name_by_user or device.name or name,
                 esphome_device_id=device.id,
                 components=components,
-                reported=found.reported,
+                reported=self._last_version(mac, found.reported),
                 version_entity_id=found.version_entity_id,
                 model_entity_id=found.model_entity_id,
                 filter_entity_id=found.filter_entity_id,
@@ -1051,19 +1097,22 @@ class LevoitEsphomeCoordinator(DataUpdateCoordinator[LevoitData]):
     def _track_version_entities(self, devices: dict[str, LevoitDevice]) -> None:
         """Refresh as soon as a device reports a new version or model (after an update).
 
-        For a device that is only remembered (offline), every ESPHome sensor of
-        it: whichever comes back first brings it back.
+        For a device whose version sensor is not known (offline since the
+        restart, or only remembered), every ESPHome sensor of it: whichever
+        comes back first brings it back. Those count only when they come back
+        (a timer counting down does not refresh).
         """
         ent_reg = er.async_get(self.hass)
-        wanted = frozenset(
+        self._version_ids = frozenset(
             entity_id
             for d in devices.values()
             for entity_id in (d.version_entity_id, d.model_entity_id)
             if entity_id
-        ) | frozenset(
+        )
+        wanted = self._version_ids | frozenset(
             entity.entity_id
             for d in devices.values()
-            if not d.detected
+            if d.version_entity_id is None
             for entity in er.async_entries_for_device(ent_reg, d.esphome_device_id)
             if entity.domain == Platform.SENSOR and entity.platform == ESPHOME_DOMAIN
         )
@@ -1079,6 +1128,10 @@ class LevoitEsphomeCoordinator(DataUpdateCoordinator[LevoitData]):
             )
 
     async def _async_version_changed(self, event: Event[EventStateChangedData]) -> None:
+        if event.data["entity_id"] not in self._version_ids:
+            old, new = event.data["old_state"], event.data["new_state"]
+            if not _no_value(old) or _no_value(new):
+                return  # not coming back
         await self.async_request_refresh()
 
     async def async_shutdown(self) -> None:

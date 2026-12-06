@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
@@ -10,6 +11,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 
 from custom_components.levoit_esphome import async_remove_config_entry_device
 from custom_components.levoit_esphome.const import DOMAIN
+from custom_components.levoit_esphome.coordinator import REPORTED_STORAGE_KEY
 from homeassistant.components.update import (
     ATTR_INSTALLED_VERSION,
     ATTR_LATEST_VERSION,
@@ -152,6 +154,41 @@ async def test_restart_after_update(
     state = hass.states.get(UPDATE)
     assert state.state == STATE_OFF
     assert state.attributes[ATTR_INSTALLED_VERSION] == "1.8.0+abcdef1"
+
+
+async def test_offline_since_the_restart(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    patch_sources: AsyncMock,
+    esphome_devices: dict,
+) -> None:
+    """Offline since the restart: the version it reported last, and back as soon as it is."""
+    hass_storage[REPORTED_STORAGE_KEY] = {
+        "version": 1,
+        "key": REPORTED_STORAGE_KEY,
+        "data": {MAC: {"release": "1.7.0", "commit": "10361cc", "dirty": False}},
+    }
+    hass.states.async_set(esphome_devices["purifier"], STATE_UNAVAILABLE)
+    entry = await _setup(hass)
+    device = entry.runtime_data.data.devices["bedroom-purifier"]
+    assert device.version_entity_id is None
+    assert device.online is not True
+    state = hass.states.get(UPDATE)
+    assert state.state == STATE_ON
+    assert state.attributes[ATTR_INSTALLED_VERSION] == "1.7.0+10361cc"
+
+    # powered on: no "Check now" needed
+    hass.states.async_set(esphome_devices["purifier"], "1.8.0+abcdef1 esphome")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert entry.runtime_data.data.devices["bedroom-purifier"].online is True
+    assert hass.states.get(UPDATE).attributes[ATTR_INSTALLED_VERSION] == "1.8.0+abcdef1"
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=10))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass_storage[REPORTED_STORAGE_KEY]["data"][MAC] == {
+        "release": "1.8.0",
+        "commit": "abcdef1",
+        "dirty": False,
+    }
 
 
 async def test_drops_via_device(
