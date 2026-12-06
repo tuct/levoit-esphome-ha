@@ -4,8 +4,8 @@
 
 # Levoit ESPHome
 
-**The Home Assistant UI for your ESPHome-flashed air purifiers and humidifiers.**<br>
-Control them, run a room as one group, add new ones and keep their firmware up to date.
+**Put your Levoit air purifiers and humidifiers on ESPHome, and keep them up to date.**<br>
+Add a device step by step, build it in your ESPHome Device Builder, and install updates over the air.
 
 [![HACS custom repository](https://img.shields.io/badge/HACS-custom-41BDF5)](#installation)
 [![Home Assistant 2026.11 or newer](https://img.shields.io/badge/Home%20Assistant-%E2%89%A5%202026.11-18BCF2?logo=homeassistant&logoColor=white)](#requirements)
@@ -14,30 +14,25 @@ Control them, run a room as one group, add new ones and keep their firmware up t
 
 [![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/P4P721ETB5)
 
-[Features](#features) · [Installation](#installation) · [Requirements](#requirements) · [Supported models](#supported-models) · [Documentation](#documentation)
+[Features](#features) · [Room Climate](#pages-cards-and-groups-room-climate) · [Installation](#installation) · [Requirements](#requirements) · [Supported models](#supported-models) · [Documentation](#documentation)
 
 </div>
 
 For Levoit and Philips devices running the
-[tuct/levoit](https://github.com/tuct/levoit) firmware. ESPHome gives Home
-Assistant a list of entities per device; this integration turns them into pages,
-cards and groups:
+[tuct/levoit](https://github.com/tuct/levoit) firmware:
 
-- **[Sidebar page](#your-purifiers-at-a-glance):** every purifier and humidifier as a card, with its controls and readings.
-- **[A page per device](#a-page-per-purifier):** all its settings, grouped, and the history of its air quality or humidity.
-- **[Dashboard cards](#dashboard-cards):** for purifiers, groups, humidifiers, and a list of them all.
-- **[Purifier groups](#air-purifier-groups):** a room's purifiers run as one, following your air sensors.
-- **[Humidifier entities](#humidifiers-as-humidifiers):** target humidity and modes for Home Assistant's own humidifier card, voice assistants and HomeKit.
-- **[Firmware updates](#firmware-updates):** under *Settings → Updates*, compiled by your ESPHome Device Builder and installed over the air.
 - **[Add device](#add-a-new-purifier):** from picking the model to a compiled config, step by step.
+- **[Firmware updates](#firmware-updates):** under *Settings → Updates*, compiled by your ESPHome Device Builder and installed over the air.
 
-Control goes through Home Assistant's ESPHome integration, without the
-manufacturer's cloud. The integration uses GitHub for releases, templates,
-guides and photos.
+**Using your devices** (the sidebar page with a card per device, the device
+pages, dashboard cards, purifier groups and humidifier entities) moved to
+**[Room Climate](https://github.com/tuct/room-climate-ha)**, which works for
+other brands too. Install both: see
+[Pages, cards and groups](#pages-cards-and-groups-room-climate).
 
-**Not every model has everything.** The Levoit Sprout has no device page yet.
-The Philips purifiers are listed and get updates, but have no device page,
-groups or dashboard cards yet.
+Updates go through Home Assistant's ESPHome integration and your Device
+Builder, without the manufacturer's cloud. The integration uses GitHub for
+releases, templates, guides and photos.
 
 ## Moving to Room Climate
 
@@ -61,100 +56,6 @@ what only it does: *Add device*, the Device Builder and firmware updates.
 
 ## Features
 
-### Your purifiers at a glance
-
-A sidebar page with every purifier as a card: power, mode and speed, PM2.5,
-AQI and CADR, an air quality dot, and the filter and timer left. A line on top
-counts the purifiers running, off and offline, and names the one with the worst air.
-[More](docs/sidebar-page.md#devices-tab)
-
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/overview.png?v=0.13.0" width="720" alt="The sidebar page: purifiers as cards, each with power, mode and speed, PM2.5, AQI and CADR; below them the humidifiers, each with power, humidity, target, mist level and mode">
-
-### A page per purifier
-
-Power, mode and speed with PM2.5, AQI and CADR on top, the air quality history
-over 12 hours to 30 days in one chart, and all the settings grouped:
-automatic, sleep, timer, display, filter. The humidifiers get one too: mist
-level, warm mist, drying, the night light with its colour, timer, tank and
-cleaning reminder. [More](docs/sidebar-page.md#device-page)
-
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/device-page.png?v=0.8.1" width="720" alt="A purifier's page: power, mode and speed, PM2.5, AQI and CADR, the 24 hour history and the settings">
-
-### Dashboard cards
-
-Four cards for any dashboard and every user, not only admins. They load by
-themselves, with no resource to add.
-[More](docs/sidebar-page.md#dashboard-cards)
-
-**Purifier card:** one purifier in four sizes, from large to compact.
-
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/cards-purifier.png?v=0.8.1" width="720" alt="The purifier card in its sizes: large with PM2.5, AQI, CADR, speeds and mode; medium; small with the speeds; compact with the state only">
-
-**Group card:** a group with its level, its combined PM2.5 and AQI, the total CADR and a chip per purifier, in four sizes.
-
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/cards-group.png?v=0.8.1" width="720" alt="The group card in its sizes: large with the level bars, PM2.5, AQI index, CADR, its purifiers, Auto or Manual and the levels; medium; small with Auto and the levels in one row; compact">
-
-**Humidifier card:** one humidifier in four sizes: humidity, target with a slider, temperature, tank warnings, the mist levels and the modes.
-
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/cards-humidifier.png?v=0.13.0" width="720" alt="The humidifier card in its sizes: large with humidity, target, temperature, mist level, target slider, mist levels and mode; medium with humidity, target slider and mode; small with the target; compact with the state only">
-
-**List card:** a row per group, purifier and humidifier, the purifiers under their group and the humidifiers in a section of their own, with PM2.5 or humidity, mode, speed, level or mist, and power.
-
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/cards-list.png?v=0.13.0" width="720" alt="The list card: a group with its two purifiers under it, then the other purifiers, each with PM2.5, mode, speed or level and power, then the humidifiers with humidity, target, mode, mist level and power">
-
-### Air purifier groups
-
-Run two or more purifiers as one, for example everything in a room. Groups
-run inside the integration, so they keep working with the page closed and
-after a restart.
-
-- **Auto from your air sensors.** PM1, PM2.5, PM10 and the purifiers' AQI
-  give a level from 1 (very good) to 4 (poor), and the worst one counts. The
-  level goes up at once and comes down one step at a time. A fast rise in
-  PM2.5 jumps straight to 4.
-- **Each purifier its own range.** Set a lowest and a highest step per
-  purifier (Off, Sleep or a speed), and the levels are spread between them.
-- **Hands off when you take over.** Change a purifier by hand and the group
-  leaves it alone for 30 minutes. With no sensor value, it lets go entirely.
-- **Manual** runs one level on every purifier in the group.
-- **Off is off.** Turning the group off turns its purifiers off.
-- **One fan entity per group**, for dashboards, voice and automations, with
-  sensors for the level, the air quality, the combined PM values and the
-  total CADR.
-- **Rooms with two or more purifiers** are suggested as groups.
-
-[More](docs/groups.md)
-
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/groups.png?v=0.8.1" width="720" alt="Purifier groups: each group with its level, reason, sensors and purifiers">
-
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/group-page.png?v=0.8.1" width="720" alt="A group's page: power, Auto or Manual and level 1 to 4, tiles for PM2.5, AQI index and CADR, the history with the level as a band, and its purifiers">
-
-### Humidifiers as humidifiers
-
-The Levoit humidifiers (Classic 300S, OasisMist 450S, LV600S, Superior 6000S) get a
-Home Assistant **humidifier** entity: on / off, target and current humidity,
-the modes, and whether it is humidifying. A new target switches a running
-unit to the mode that follows it (Auto or Humidity), as the app does.
-[More](docs/entities.md#humidifier)
-
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/humidifier-page.png?v=0.13.0" width="720" alt="The Classic 300S page: running in Auto to 60 % at mist 3, with humidity, temperature and mist level, the 24 hour humidity history, and the settings for auto, timer, display and night light, water and info">
-
-### Firmware updates
-
-Every ESPHome device built with the `levoit` or `philips` component is found
-and linked to its config in the ESPHome Device Builder. When the device's
-channel has a newer component version, an update shows up under *Settings →
-Updates* with its release notes.
-[More](docs/updates.md)
-
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/panel-updates.png?v=0.8.1" width="720" alt="Updates and config: every device with its channel, installed and latest version, and Compile and Update">
-
-*Install* compiles the config and uploads it over the air. You can follow
-each step live: setup, compile with a file count, link, then the upload with
-its percentage.
-
-<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/build-log-running.png?v=0.8.1" width="720" alt="A running build's log: Setup done with ESP-IDF 5.5.6, Compile at 747 of 936 files on utils.c with its bar, Link and image and Result still to come, and the build output below">
-
 ### Add a new purifier
 
 *Add device* walks you through it, one step at a time. Pick the model, with
@@ -175,8 +76,49 @@ updates come over the air.
 
 <img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/add-device-9-online.png?v=0.8.1" width="720" alt="levoit-core300s-c3-two is online: on the network and in Home Assistant with its config, updates over the air from here on; Open the device, Updates and config, Add another device">
 
+### Firmware updates
+
+Every ESPHome device built with the `levoit` or `philips` component is found
+and linked to its config in the ESPHome Device Builder. When the device's
+channel has a newer component version, an update shows up under *Settings →
+Updates* with its release notes.
+[More](docs/updates.md)
+
+<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/panel-updates.png?v=0.8.1" width="720" alt="Updates and config: every device with its channel, installed and latest version, and Compile and Update">
+
+*Install* compiles the config and uploads it over the air. You can follow
+each step live: setup, compile with a file count, link, then the upload with
+its percentage.
+
+<img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/build-log-running.png?v=0.8.1" width="720" alt="A running build's log: Setup done with ESP-IDF 5.5.6, Compile at 747 of 936 files on utils.c with its bar, Link and image and Result still to come, and the build output below">
+
 > **Early version.** Part of the
 > [firmware update plan](https://github.com/tuct/levoit/blob/main/docs/firmware-updates.md).
+
+## Pages, cards and groups: Room Climate
+
+The sidebar page with a card per device, the device pages with their history
+and settings, the dashboard cards, the purifier groups and the humidifier
+entities moved to [Room Climate](https://github.com/tuct/room-climate-ha), so
+they can work for every brand. Levoit ESPHome keeps *Add device* and the
+firmware updates.
+
+- **Update to 0.14 or later first, then install Room Climate**
+  ([its installation](https://github.com/tuct/room-climate-ha#installation)).
+  Room Climate won't start next to an older version, so that two
+  integrations never run the same groups.
+- **From 0.14, Levoit ESPHome hands over** while Room Climate is set up, and
+  takes over again if Room Climate is deleted or disabled. Without Room
+  Climate it works as before, with a repair issue pointing to it.
+- **Your groups, entities and dashboards come along.** Room Climate reads
+  your groups. The group and humidifier entities, and the groups' devices,
+  keep their entity ids, areas and names, so history and automations keep
+  working. The `custom:levoit-*-card` cards keep working too.
+- **Updates and *Add device* stay here.** Each unit's device keeps its
+  firmware entities, and the sidebar page keeps *Updates & config*. A device
+  with an update shows an *Update* chip in Room Climate, which opens it.
+
+[Moving over](https://github.com/tuct/room-climate-ha#coming-from-levoit-esphome)
 
 ## Installation
 
@@ -191,7 +133,10 @@ updates come over the air.
 
    [![Add the Levoit ESPHome integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=levoit_esphome)
 4. **Optional:** turn on **Configure → Show in the sidebar** for the
-   *Levoit ESPHome* page.
+   *Levoit ESPHome* page, with *Updates & config* and *Add device*.
+5. **For the pages, cards and groups:** install
+   [Room Climate](https://github.com/tuct/room-climate-ha#installation),
+   with this integration at 0.14 or later.
 
 ## Requirements
 
@@ -251,11 +196,10 @@ model, with your board and pins.
 
 | Page | What is in it |
 |---|---|
-| [Sidebar page and dashboard cards](docs/sidebar-page.md) | The Devices tab, the device page with its history and settings, and the purifier, group and list cards |
-| [Purifier groups](docs/groups.md) | Making a group, how *Auto* follows the air, and the group's fan entity |
 | [Manage and update](docs/updates.md) | The Updates & config tab, extra or original ESP, *Add device*, encrypted OTA, and how an update reaches the purifier |
-| [Entities per purifier](docs/entities.md) | What the integration adds for each purifier, and the humidifier entity |
+| [Entities per device](docs/entities.md) | The update, build and channel entities the integration adds for each device |
 | [Development](docs/development.md) | Tests, and how the README screenshots are made |
+| [Room Climate's docs](https://github.com/tuct/room-climate-ha#documentation) | The sidebar page, device pages, dashboard cards, purifier groups and the humidifier entity |
 
 The firmware, the device configs and the wiring guides live in
 **[tuct/levoit](https://github.com/tuct/levoit)**.
