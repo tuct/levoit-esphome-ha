@@ -27,32 +27,12 @@ For Levoit and Philips devices running the
 **Using your devices** (the sidebar page with a card per device, the device
 pages, dashboard cards, purifier groups and humidifier entities) moved to
 **[Room Climate](https://github.com/tuct/room-climate-ha)**, which works for
-other brands too. Install both: see
+other brands too, and turns the groups into rooms. Install both: see
 [Pages, cards and groups](#pages-cards-and-groups-room-climate).
 
 Updates go through Home Assistant's ESPHome integration and your Device
 Builder, without the manufacturer's cloud. The integration uses GitHub for
 releases, templates, guides and photos.
-
-## Moving to Room Climate
-
-The device pages, dashboard cards, humidifier entities and purifier groups
-move to **[Room Climate](https://github.com/tuct/room-climate-ha)**, a new
-integration for purifiers and humidifiers of any brand. Levoit ESPHome keeps
-what only it does: *Add device*, the Device Builder and firmware updates.
-
-- **With Room Climate set up,** Levoit ESPHome (0.14 and later) leaves those
-  parts to it:
-  - Room Climate takes over the groups and humidifier entities with their
-    entity ids, so history, automations and dashboards keep working;
-  - the old `levoit-*-card` cards keep rendering;
-  - this sidebar page keeps *Updates & config* and *Add device*, and links
-    to Room Climate for the rest.
-- **Without Room Climate,** everything works as before. A repair issue says
-  where these parts are going: a later version removes them here.
-- **To go back,** delete Room Climate's entry: Levoit ESPHome sets the
-  groups and humidifiers up again, as they were before the move. Changes
-  made in Room Climate don't come back.
 
 ## Features
 
@@ -100,8 +80,12 @@ its percentage.
 The sidebar page with a card per device, the device pages with their history
 and settings, the dashboard cards, the purifier groups and the humidifier
 entities moved to [Room Climate](https://github.com/tuct/room-climate-ha), so
-they can work for every brand. Levoit ESPHome keeps *Add device* and the
-firmware updates.
+they can work for every brand. There the groups became **rooms**: a room's
+purifiers, humidifiers and thermostat together, with its temperature,
+humidity and air quality at a glance. Levoit ESPHome keeps *Add device* and
+the firmware updates.
+
+<img src="https://raw.githubusercontent.com/tuct/room-climate-ha/main/images/room-hero.png?v=0.3.2" width="720" alt="A room's page in Room Climate: temperature, humidity and air quality on top, then its thermostat, humidifier and purifiers as cards, and the history">
 
 - **Update to 0.14 or later first, then install Room Climate**
   ([its installation](https://github.com/tuct/room-climate-ha#installation)).
@@ -111,12 +95,15 @@ firmware updates.
   takes over again if Room Climate is deleted or disabled. Without Room
   Climate it works as before, with a repair issue pointing to it.
 - **Your groups, entities and dashboards come along.** Room Climate reads
-  your groups. The group and humidifier entities, and the groups' devices,
+  your groups and makes them rooms. The group and humidifier entities, and the groups' devices,
   keep their entity ids, areas and names, so history and automations keep
   working. The `custom:levoit-*-card` cards keep working too.
 - **Updates and *Add device* stay here.** Each unit's device keeps its
   firmware entities, and the sidebar page keeps *Updates & config*. A device
   with an update shows an *Update* chip in Room Climate, which opens it.
+- **To go back,** delete Room Climate's entry: Levoit ESPHome sets the
+  groups and humidifiers up again, as they were before the move. Changes
+  made in Room Climate don't come back.
 
 [Moving over](https://github.com/tuct/room-climate-ha#coming-from-levoit-esphome)
 
@@ -134,7 +121,7 @@ firmware updates.
    [![Add the Levoit ESPHome integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=levoit_esphome)
 4. **Optional:** turn on **Configure → Show in the sidebar** for the
    *Levoit ESPHome* page, with *Updates & config* and *Add device*.
-5. **For the pages, cards and groups:** install
+5. **For the pages, cards and rooms:** install
    [Room Climate](https://github.com/tuct/room-climate-ha#installation),
    with this integration at 0.14 or later.
 
@@ -199,7 +186,7 @@ model, with your board and pins.
 | [Manage and update](docs/updates.md) | The Updates & config tab, extra or original ESP, *Add device*, encrypted OTA, and how an update reaches the purifier |
 | [Entities per device](docs/entities.md) | The update, build and channel entities the integration adds for each device |
 | [Development](docs/development.md) | Tests, and how the README screenshots are made |
-| [Room Climate's docs](https://github.com/tuct/room-climate-ha#documentation) | The sidebar page, device pages, dashboard cards, purifier groups and the humidifier entity |
+| [Room Climate's docs](https://github.com/tuct/room-climate-ha#documentation) | The sidebar page, device pages, dashboard cards, rooms (the former purifier groups) and the humidifier entity |
 
 The firmware, the device configs and the wiring guides live in
 **[tuct/levoit](https://github.com/tuct/levoit)**.
