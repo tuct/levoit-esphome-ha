@@ -10,6 +10,7 @@ Add a device step by step, build it in your ESPHome Device Builder, and install 
 [![HACS custom repository](https://img.shields.io/badge/HACS-custom-41BDF5)](#installation)
 [![Home Assistant 2026.11 or newer](https://img.shields.io/badge/Home%20Assistant-%E2%89%A5%202026.11-18BCF2?logo=homeassistant&logoColor=white)](#requirements)
 [![Release](https://img.shields.io/github/v/release/tuct/levoit-esphome-ha?label=release&color=0E8F8A)](https://github.com/tuct/levoit-esphome-ha/releases/latest)
+[![Docs](https://img.shields.io/badge/docs-tuct.github.io%2Flevoit--esphome--ha-0E8F8A)](https://tuct.github.io/levoit-esphome-ha/)
 [![License](https://img.shields.io/github/license/tuct/levoit-esphome-ha?color=6B7A83)](./LICENSE)
 
 [![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/P4P721ETB5)
