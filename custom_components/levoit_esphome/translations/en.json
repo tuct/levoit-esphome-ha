@@ -207,10 +207,14 @@
         },
         "details_existing": {
           "title": "{model}: {name}",
-          "description": "The device keeps its name. Its API encryption key is taken from Home Assistant's ESPHome connection to the device (no key there: no encryption) and stored in the Device Builder's secrets.yaml as {api_secret}. Home Assistant does not know the OTA password: enter it if the device has one, leave it empty if not. After its first update here, OTA updates are encrypted with the API key.",
+          "description": "The device keeps its name. Enter its API encryption key, so Home Assistant keeps the device: it is stored in the Device Builder's secrets.yaml as {api_secret}. Leave it empty only if the device has no encryption. Enter the OTA password if the device has one, leave it empty if not. After its first update here, OTA updates are encrypted with the API key.",
           "data": {
             "channel": "Update channel",
+            "api_key": "API encryption key",
             "ota_password": "OTA password"
+          },
+          "data_description": {
+            "api_key": "From the device's ESPHome config (api: encryption: key:): 44 characters, ending in =."
           }
         }
       },
@@ -224,7 +228,8 @@
         "secret_exists": "secrets.yaml already has {secret}. Remove it there or pick another name.",
         "config_exists": "The Device Builder already has a config with this name.",
         "template_failed": "The template could not be read from GitHub or does not have the expected shape.",
-        "cannot_connect": "The ESPHome Device Builder did not answer."
+        "cannot_connect": "The ESPHome Device Builder did not answer.",
+        "invalid_api_key": "An ESPHome API encryption key: 44 characters of base64 (32 bytes)."
       },
       "abort": {
         "no_device_builder": "The ESPHome Device Builder add-on is not available.",

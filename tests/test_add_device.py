@@ -35,6 +35,9 @@ from .conftest import (
     assert_uploaded,
 )
 
+# a key typed into Add device for an existing device (32 bytes, base64)
+ENTERED_KEY = "dHlwZWQtaW50by1hZGQtZGV2aWNlLWtleS0zMmJ5dCE="
+
 UPDATE = "update.bedroom_purifier_component_firmware"
 SELECT = "select.bedroom_purifier_update_channel"
 
@@ -175,15 +178,26 @@ async def test_existing_device(
     assert result["step_id"] == "variant"
     result = await _step(hass, result, {"variant": "xiao_c3"})
     assert result["step_id"] == "details_existing"
-    # the form says which secret the key from Home Assistant goes into
+    # the form says which secret the entered key goes into
     assert result["description_placeholders"]["api_secret"] == "bedroom_purifier_api_key"
-    result = await _step(hass, result, {"channel": "stable", "ota_password": "its-ota-pw"})
+    # not a key: the field says so, nothing is written
+    result = await _step(
+        hass, result, {"channel": "stable", "api_key": "not-a-key", "ota_password": "its-ota-pw"}
+    )
+    assert result["errors"] == {"api_key": "invalid_api_key"}
+    assert "bedroom-purifier.yaml" not in builder.files.configs
+    result = await _step(
+        hass,
+        result,
+        {"channel": "stable", "api_key": f" {ENTERED_KEY} ", "ota_password": "its-ota-pw"},
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
     text = builder.files.configs["bedroom-purifier.yaml"]
     assert config_values(text).name == "bedroom-purifier"
     secrets = builder.files.secrets
-    assert secrets["bedroom_purifier_api_key"] == "ZXhpc3Rpbmcta2V5LW9mLXRoZS1kZXZpY2UtMzJieXRlcyE="
+    # the key as entered, never the one the ESPHome integration stores
+    assert secrets["bedroom_purifier_api_key"] == ENTERED_KEY
     assert secrets["bedroom_purifier_ota_password"] == "its-ota-pw"
 
     # the device and its entities move under the new sub-entry (one device, no copy)
@@ -202,12 +216,21 @@ async def test_existing_device(
 async def test_existing_device_without_keys(
     hass: HomeAssistant, patch_sources: AsyncMock, builder: FakeBuilder
 ) -> None:
-    """No encryption and no OTA password stay that way."""
+    """No key and no OTA password entered: none in the config.
+
+    The ESPHome integration's own key for the device is not read.
+    """
     hass.config.components.add("esphome")
     builder.api.configured = []
     builder.files.configs.clear()  # no config at all, as for a device without one
     add_esphome_device(
-        hass, "bedroom-purifier", MAC, "Bedroom purifier", "1.7.0 esphome", model="EVERESTAIR"
+        hass,
+        "bedroom-purifier",
+        MAC,
+        "Bedroom purifier",
+        "1.7.0 esphome",
+        model="EVERESTAIR",
+        noise_psk="ZXhpc3Rpbmcta2V5LW9mLXRoZS1kZXZpY2UtMzJieXRlcyE=",
     )
     entry = await _setup(hass)
     result = await _start(hass, entry)
@@ -452,7 +475,7 @@ async def test_custom_existing_device(
         hass, result, {"board": "esp32-s3-devkitc-1", "rx_pin": "GPIO5", "tx_pin": "GPIO4"}
     )
     assert result["step_id"] == "details_existing"
-    result = await _step(hass, result, {"channel": "main"})
+    result = await _step(hass, result, {"channel": "main", "api_key": ENTERED_KEY})
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
     text = builder.files.configs["core300s-s3.yaml"]
@@ -463,7 +486,7 @@ async def test_custom_existing_device(
     assert values.channel == "main"
     assert values.ota_password is None
     secrets = builder.files.secrets
-    assert secrets["core300s_s3_api_key"] == "ZXhpc3Rpbmcta2V5LW9mLXRoZS1kZXZpY2UtMzJieXRlcyE="
+    assert secrets["core300s_s3_api_key"] == ENTERED_KEY
 
 
 # --- from an OTA password to encryption, over two updates ----------------------------

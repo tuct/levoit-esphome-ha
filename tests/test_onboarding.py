@@ -32,7 +32,7 @@ from .conftest import (
     add_esphome_device,
 )
 
-KEY = "ZXhpc3Rpbmcta2V5LW9mLXRoZS1kZXZpY2UtMzJieXRlcyE="
+KEY = "ZXhpc3Rpbmcta2V5LW9mLXRoZS1kZXZpY2UtMzJiISE="  # 32 bytes, as ESPHome has it
 
 # --- the rules, without Home Assistant ---------------------------------------------
 
@@ -67,6 +67,17 @@ def test_validate_custom_and_check_name() -> None:
     assert onb.check_name("hall-air", taken) is None
     assert onb.check_name("bedroom-purifier", taken) == "name_taken"
     assert onb.check_name("My Purifier", taken) == "invalid_name"
+
+
+def test_check_api_key() -> None:
+    """An entered key: empty (no encryption), or 32 bytes in base64 as ESPHome has it."""
+    assert onb.check_api_key(None) is None
+    assert onb.check_api_key("  ") is None
+    assert onb.check_api_key(KEY) is None
+    assert onb.check_api_key(f" {KEY}\n") is None
+    assert onb.check_api_key("not-a-key") == "invalid_api_key"
+    assert onb.check_api_key("c2hvcnQta2V5") == "invalid_api_key"  # base64, but 9 bytes
+    assert onb.check_api_key(KEY[:-1]) == "invalid_api_key"  # padding missing
 
 
 def test_onboarding_error_message() -> None:
@@ -386,7 +397,6 @@ async def test_create_existing_device(
             "name": "bedroom-purifier",
             "title": "Bedroom purifier",
             "model": "EVERESTAIR",
-            "api_key": True,
         }
     ]
 
@@ -410,6 +420,21 @@ async def test_create_existing_device(
             "name": "bedroom-purifier",
             "channel": "stable",
             "existing": True,
+            "api_key": "not-a-key",
+        },
+    )
+    assert result["error"]["code"] == "invalid_api_key"
+    assert "bedroom-purifier.yaml" not in builder.files.configs
+
+    result = await _call(
+        client,
+        {
+            "type": "levoit_esphome/onboarding/create",
+            "template": EVEREST_C3.file,
+            "name": "bedroom-purifier",
+            "channel": "stable",
+            "existing": True,
+            "api_key": KEY,
             "ota_password": "its-ota-pw",
         },
     )
