@@ -89,7 +89,7 @@ keeps the device), and updates come over the air like for any other device.
 
    <img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/original-esp-04-esp.png" width="420" alt="ESP: Original ESP, Seeed XIAO ESP32-S3, Seeed XIAO ESP32-C3 or Other ESP">
 
-5. Channel, and the OTA password the device was built with (the API key comes from Home Assistant)
+5. Channel, the device's API encryption key (from its ESPHome config, `api: encryption: key:`), and the OTA password the device was built with
 
    <img src="https://raw.githubusercontent.com/tuct/levoit-esphome-ha/main/images/original-esp-05-details.png" width="420" alt="Update channel stable, OTA password entered; the API key is stored as levoit_core400s_api_key">
 
@@ -142,13 +142,19 @@ new version is out, but cannot install it yet. To onboard it:
    over the air. With a wrong board the new firmware may not start at all,
    and then only a USB reflash helps. If unsure, take board and pins from the
    config it was built with.
-4. **Channel**, and its **OTA password** if it has one: Home Assistant does
-   not know it, and the update is uploaded with it. Leave it empty if the
-   device has none.
+4. **Channel**, its **API encryption key** and its **OTA password**:
+   - The key is the one in the device's ESPHome config
+     (`api: encryption: key:`), 44 characters ending in `=`. Leave it empty
+     only if the device has no encryption.
+   - The OTA password, if it has one: the update is uploaded with it. Leave
+     it empty if the device has none.
+
+   The integration does not read either from Home Assistant's ESPHome
+   integration: that is the ESPHome integration's own storage.
 
 The config keeps the device's **name**, so Home Assistant keeps the device and
-its history, and its **API encryption key**, taken from Home Assistant's
-connection to the device and stored as `<name>_api_key` in `secrets.yaml`.
+its history, and the **API encryption key** you entered, stored as
+`<name>_api_key` in `secrets.yaml`.
 Wi-Fi comes from the `wifi_ssid` / `wifi_password` / `wifi_ap_password`
 secrets, which must exist. The device moves from *No config* to *Update
 available*; the first update builds the new config and installs it over the air.
@@ -237,11 +243,10 @@ template are listed with a link to their guide. The guided page then carries on:
   Builder, so there is no discovered device to confirm. If the ESP needs
   input it cannot give (a different key, a name clash), it is left to Home
   Assistant's usual discovery
-* **Device already in Home Assistant without a config:** it keeps its name
-  and its API encryption key, which is taken from Home Assistant's ESPHome
-  connection to the device (none there: no encryption) and stored as
-  `<name>_api_key`. Home Assistant does not know the OTA password, so the
-  flow asks for it (leave it empty if the device has none). After its first
+* **Device already in Home Assistant without a config:** it keeps its name.
+  The flow asks for its API encryption key (stored as `<name>_api_key`;
+  empty: no encryption) and its OTA password (empty if the device has
+  none). Neither is read from the ESPHome integration. After its first
   update here, OTA updates are encrypted with the key too (below)
 * Wi-Fi comes from the shared `wifi_ssid`, `wifi_password` and
   `wifi_ap_password` secrets, which must exist. The integration reads secret

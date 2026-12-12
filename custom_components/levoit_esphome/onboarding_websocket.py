@@ -139,7 +139,6 @@ async def ws_options(
                     "name": d.name,
                     "title": d.title,
                     "model": d.model,
-                    "api_key": onb.existing_api_key(hass, d.name) is not None,
                 }
                 for d in onb.unconfigured(coordinator)
             ],
@@ -239,6 +238,7 @@ async def ws_check_name(
                 probatio.Required("tx_pin"): str,
             },
         ),
+        probatio.Optional("api_key"): probatio.Any(None, str),
         probatio.Optional("ota_password"): probatio.Any(None, str),
     }
 )
@@ -281,6 +281,7 @@ async def ws_create(
                 channel=msg["channel"],
                 existing=msg["existing"],
                 custom=custom,
+                api_key=msg.get("api_key") or None,
                 ota_password=msg.get("ota_password") or None,
             ),
             state.esphome_version,

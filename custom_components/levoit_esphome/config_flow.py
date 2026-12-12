@@ -260,6 +260,8 @@ class AddDeviceFlow(ConfigSubentryFlow):
         if user_input is not None:
             if self._existing is not None:
                 name = self._existing.name
+                if error := onb.check_api_key(user_input.get("api_key")):
+                    errors["api_key"] = error
             else:
                 name = str(user_input["name"]).strip().lower()
                 if error := onb.check_name(name, self._state.taken):
@@ -271,6 +273,7 @@ class AddDeviceFlow(ConfigSubentryFlow):
                     channel=user_input["channel"],
                     existing=self._existing is not None,
                     custom=self._custom,
+                    api_key=user_input.get("api_key") or None,
                     ota_password=user_input.get("ota_password") or None,
                     source=self._source,
                 )
@@ -288,6 +291,9 @@ class AddDeviceFlow(ConfigSubentryFlow):
             schema = vol.Schema(
                 {
                     vol.Required("channel", default=CHANNEL_STABLE): _channel_selector(),
+                    vol.Optional("api_key"): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    ),
                     vol.Optional("ota_password"): TextSelector(
                         TextSelectorConfig(type=TextSelectorType.PASSWORD)
                     ),

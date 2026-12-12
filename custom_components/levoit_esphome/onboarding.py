@@ -7,7 +7,9 @@ Add device makes a Device Builder config from a template of tuct/levoit
   secrets.yaml as <name>_api_key, OTA encrypted with it (a generated OTA
   password, <name>_ota_password, only on a Device Builder too old for that)
 * existing device (in Home Assistant, but no Device Builder config): its name,
-  its API key from the ESPHome config entry, its OTA password as entered
+  its API key and OTA password as entered (the integration never reads them
+  from the ESPHome integration: the user copies the key from the device's
+  config or its ESPHome settings)
 
 Either way the ESP is a template (the config follows it: every update rewrites
 it from the newest builder file) or custom: the model's builder file with the
@@ -25,6 +27,8 @@ the protection rule, and the one step that writes anything,
 
 from __future__ import annotations
 
+import base64
+import binascii
 from collections.abc import Iterable
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -63,7 +67,6 @@ COMMON_BOARDS = (
     "esp32-c6-devkitc-1",
 )
 CHANNELS = (CHANNEL_STABLE, CHANNEL_MAIN)
-ESPHOME_DOMAIN = "esphome"
 SUBENTRY_TYPE = "device"
 INTEGRATION_PAGE = "/config/integrations/integration/esphome"
 
@@ -92,6 +95,7 @@ MESSAGES = {
     "unknown_template": "There is no such template.",
     "unknown_device": "Home Assistant has no such device without a config.",
     "invalid_channel": "The channel is stable or main.",
+    "invalid_api_key": "An ESPHome API encryption key: 44 characters of base64 (32 bytes).",
 }
 
 
@@ -144,13 +148,18 @@ def unconfigured(coordinator: LevoitEsphomeCoordinator) -> list[LevoitDevice]:
     return [d for d in data.devices.values() if not d.configuration] if data else []
 
 
-@callback
-def existing_api_key(hass: HomeAssistant, name: str) -> str | None:
-    """The API encryption key Home Assistant uses for the device, if any."""
-    for entry in hass.config_entries.async_entries(ESPHOME_DOMAIN):
-        if entry.data.get("device_name") == name:
-            return entry.data.get("noise_psk") or None
-    return None
+def check_api_key(key: str | None) -> str | None:
+    """The error code for an entered API encryption key; None if it is fine or empty.
+
+    ESPHome's key is 32 bytes in base64, as `api: encryption: key:` has it.
+    """
+    if not key or not key.strip():
+        return None
+    try:
+        raw = base64.b64decode(key.strip(), validate=True)
+    except (binascii.Error, ValueError):
+        return "invalid_api_key"
+    return None if len(raw) == 32 else "invalid_api_key"
 
 
 def validate_custom(board: str, rx_pin: str, tx_pin: str) -> tuple[tpl.CustomEsp | None, dict]:
@@ -238,9 +247,9 @@ def protection(
     """The protection rule.
 
     New device: a new API key, OTA encrypted with it; an OTA password instead
-    on a Device Builder before ESPHome 2026.9.0. Existing device: the key Home
-    Assistant has (none: no encryption) and the OTA password as given (none:
-    no OTA protection), so its first update installs whatever its firmware
+    on a Device Builder before ESPHome 2026.9.0. Existing device: the API key
+    and the OTA password as given (no key: no encryption; no password: no
+    OTA protection), so its first update installs whatever its firmware
     accepts; after that upload the coordinator switches a config with a key to
     encrypted OTA, as it does for a password.
     """
@@ -277,6 +286,7 @@ class DeviceRequest:
     channel: str
     existing: bool = False  # a device already in Home Assistant: keeps name and key
     custom: tpl.CustomEsp | None = None  # Other ESP: own board and pins, a custom config
+    api_key: str | None = None  # an existing device's API encryption key, as entered
     ota_password: str | None = None  # an existing device's, if it has one
     source: str | None = None  # the template's builder file, when fetched already
 
@@ -325,12 +335,14 @@ async def async_create_device(
     """
     if request.channel not in CHANNELS:
         raise OnboardingError("invalid_channel")
+    if request.existing and (error := check_api_key(request.api_key)):
+        raise OnboardingError(error)
     name = request.name
     chosen = protection(
         name,
         request.channel,
         existing=request.existing,
-        api_key=existing_api_key(hass, name) if request.existing else None,
+        api_key=(request.api_key or "").strip() or None if request.existing else None,
         ota_password=request.ota_password,
         esphome_version=esphome_version,
     )

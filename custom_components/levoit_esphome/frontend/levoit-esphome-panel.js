@@ -43,6 +43,9 @@ const WIZARD_STEPS = {
   install: "Install",
 };
 const DEVICES_URL = "https://github.com/tuct/levoit/tree/main/devices/";
+// Add device for a device already in Home Assistant: where its API key comes from
+const KEY_HINT =
+  "From the device's ESPHome config (api: encryption: key:). Leave it empty only if the device has no encryption.";
 // Add device's notes per device (devices/onboarding.json of tuct/levoit)
 const STATUS_LABELS = {
   tested: "Tested",
@@ -416,6 +419,10 @@ class LevoitEsphomePanel extends HTMLElement {
         const key = wz.dataset.wz;
         if (key === "name") this._wzNameInput(wz.value);
         else if (key === "ota_password") this._add.otaPassword = wz.value;
+        else if (key === "api_key") {
+          this._add.apiKey = wz.value;
+          this._wzApiKeyStatus();
+        }
         else if (this._add.custom) {
           this._add.custom[key] = wz.value;
           this._wzCustomStatus();
@@ -852,6 +859,7 @@ class LevoitEsphomePanel extends HTMLElement {
           this._add.existing = chosen;
           this._add.name = chosen || "";
           this._add.nameCheck = null;
+          this._add.apiKey = "";
           this._add.otaPassword = "";
         }
         this._render();
@@ -1590,6 +1598,7 @@ class LevoitEsphomePanel extends HTMLElement {
       name: "",
       nameCheck: null, // levoit_esphome/onboarding/check_name for the name as typed
       channel: "stable",
+      apiKey: "", // an existing device's API encryption key, as entered
       otaPassword: "",
       creating: false,
       created: null, // levoit_esphome/onboarding/create
@@ -1701,7 +1710,7 @@ class LevoitEsphomePanel extends HTMLElement {
       case "device":
         return a.existing !== undefined;
       case "name":
-        return a.existing ? true : Boolean(a.nameCheck?.ok && a.nameCheck.name === this._wzName());
+        return a.existing ? !this._wzApiKeyError() : Boolean(a.nameCheck?.ok && a.nameCheck.name === this._wzName());
       case "protection":
         return !(a.options?.missing_secrets || []).length;
       case "build":
@@ -1824,6 +1833,26 @@ class LevoitEsphomePanel extends HTMLElement {
     return { text: `${c.message}${suggestion}`, cls: "bad" };
   }
 
+  // an existing device's API key as entered: empty (no encryption) or 32 bytes in base64
+  _wzApiKeyError() {
+    const key = (this._add.apiKey || "").trim();
+    if (!key || /^[A-Za-z0-9+/]{43}=$/.test(key)) return null;
+    return "An ESPHome API encryption key: 44 characters of base64 (32 bytes).";
+  }
+
+  // the key's hint and the Next button, in place (as the name)
+  _wzApiKeyStatus() {
+    const error = this._wzApiKeyError();
+    const msg = this.shadowRoot.querySelector("[data-wz-key-msg]");
+    if (msg) {
+      msg.textContent = error || msg.dataset.hint;
+      msg.className = `hint${error ? " bad" : ""}`;
+      msg.previousElementSibling?.classList.toggle("err", Boolean(error));
+    }
+    const next = this.shadowRoot.querySelector('[data-action="wz-next"]');
+    if (next) next.disabled = !this._wzCanProceed("name");
+  }
+
   // the custom form's hints and the Next button, in place (as the name)
   _wzCustomStatus() {
     const errors = this._wzCustomErrors();
@@ -1851,6 +1880,7 @@ class LevoitEsphomePanel extends HTMLElement {
       existing: Boolean(a.existing),
     };
     if (a.variant === "custom") msg.custom = { board: a.custom.board, rx_pin: a.custom.rx_pin, tx_pin: a.custom.tx_pin };
+    if (a.existing && a.apiKey.trim()) msg.api_key = a.apiKey.trim();
     if (a.existing && a.otaPassword) msg.ota_password = a.otaPassword;
     try {
       a.created = await this._hass.callWS(msg);
@@ -2220,6 +2250,11 @@ class LevoitEsphomePanel extends HTMLElement {
       )}
       <div class="wz-fields">
         <label class="field">Name<input class="inp" type="text" value="${esc(d.name)}" readonly><span class="hint">Fixed: the device's ESPHome name</span></label>
+        <label class="field">API encryption key<input class="inp" type="password" data-wz="api_key" value="${esc(
+          a.apiKey,
+        )}" autocomplete="off" spellcheck="false"><span class="hint" data-wz-key-msg data-hint="${esc(KEY_HINT)}">${esc(
+          this._wzApiKeyError() || KEY_HINT,
+        )}</span></label>
         <label class="field">OTA password<input class="inp" type="password" data-wz="ota_password" value="${esc(
           a.otaPassword,
         )}" autocomplete="new-password"><span class="hint">Home Assistant does not know it: the OTA password the device was built with, if it has one. Leave it empty if not.</span></label>
@@ -2246,12 +2281,12 @@ class LevoitEsphomePanel extends HTMLElement {
     const secret = (what) => `<code>${esc(name.replace(/-/g, "_"))}_${what}</code>`;
     const rows = [];
     if (!d) rows.push(["API encryption", `A new key, stored in the Device Builder's secrets.yaml as ${secret("api_key")}.`]);
-    else if (d.api_key)
+    else if (a.apiKey.trim())
       rows.push([
         "API encryption",
-        `The key Home Assistant uses for the device, stored as ${secret("api_key")}, so Home Assistant keeps the device.`,
+        `The key you entered, stored as ${secret("api_key")}, so Home Assistant keeps the device.`,
       ]);
-    else rows.push(["API encryption", "None: Home Assistant has no key for this device."]);
+    else rows.push(["API encryption", "None: no key was entered, so the config has no encryption."]);
     if (!d)
       rows.push([
         "OTA updates",
@@ -2268,7 +2303,7 @@ class LevoitEsphomePanel extends HTMLElement {
           "ota_password",
         )}. The first update installs with it; from the update after, they are encrypted with the API key.`,
       ]);
-    else if (d.api_key)
+    else if (a.apiKey.trim())
       rows.push(["OTA updates", "No password. From the update after the first one, they are encrypted with the API key."]);
     else rows.push(["OTA updates", "No password and no key: not protected."]);
     const missing = o.missing_secrets || [];
@@ -2414,7 +2449,7 @@ class LevoitEsphomePanel extends HTMLElement {
     const title = d?.title || c.name;
     let first = "";
     if (a.otaPassword) first = "This upload uses the OTA password you entered. Right after it, the config switches to OTA encrypted with the API key, for the updates after.";
-    else if (d?.api_key) first = "This upload goes without an OTA password. Right after it, the config switches to OTA encrypted with the API key, for the updates after.";
+    else if (d && a.apiKey.trim()) first = "This upload goes without an OTA password. Right after it, the config switches to OTA encrypted with the API key, for the updates after.";
     return `${this._wzHead(
       `Install on ${esc(title)}`,
       `Compiles <code>${esc(c.configuration)}</code> in the Device Builder and uploads it over the air, as Update does. ${
