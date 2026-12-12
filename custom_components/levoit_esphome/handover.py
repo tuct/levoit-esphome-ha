@@ -13,7 +13,9 @@ firmware updates.
 * Without Room Climate a repair issue says where they are going: a later
   version removes them here.
 * Room Climate reads the entity names from the devices' Device Builder
-  configs through the `entity_names` service.
+  configs through the `entity_names` service, and on its first start the
+  purifier groups through `purifier_groups`, so it never opens this
+  integration's storage itself.
 """
 
 from __future__ import annotations
@@ -35,8 +37,10 @@ from homeassistant.core import (
 )
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
+from .groups import STORAGE_KEY as GROUPS_STORAGE_KEY, STORAGE_VERSION as GROUPS_STORAGE_VERSION
 
 if TYPE_CHECKING:
     from .coordinator import LevoitEsphomeCoordinator
@@ -45,6 +49,7 @@ ROOM_CLIMATE_DOMAIN = "room_climate"
 ROOM_CLIMATE_URL = "https://github.com/tuct/room-climate-ha"
 ISSUE_MOVING = "moving_to_room_climate"
 SERVICE_ENTITY_NAMES = "entity_names"
+SERVICE_PURIFIER_GROUPS = "purifier_groups"
 
 
 @callback
@@ -90,7 +95,7 @@ def async_update_issue(hass: HomeAssistant, handed_over: bool) -> None:
 
 @callback
 def async_register_services(hass: HomeAssistant) -> None:
-    """The entity_names service (once, at integration setup)."""
+    """The entity_names and purifier_groups services (once, at integration setup)."""
 
     @callback
     def entity_names(call: ServiceCall) -> ServiceResponse:
@@ -103,6 +108,18 @@ def async_register_services(hass: HomeAssistant) -> None:
                     devices[device.mac] = dict(device.control_names)
         return {"devices": devices}
 
+    async def purifier_groups(call: ServiceCall) -> ServiceResponse:
+        """The stored purifier groups, as saved: Room Climate makes rooms of them once."""
+        store: Store[dict[str, Any]] = Store(hass, GROUPS_STORAGE_VERSION, GROUPS_STORAGE_KEY)
+        data = await store.async_load() or {}
+        return {
+            "groups": list(data.get("groups", [])),
+            "dismissed_areas": list(data.get("dismissed_areas", [])),
+        }
+
     hass.services.async_register(
         DOMAIN, SERVICE_ENTITY_NAMES, entity_names, supports_response=SupportsResponse.ONLY
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_PURIFIER_GROUPS, purifier_groups, supports_response=SupportsResponse.ONLY
     )

@@ -25,6 +25,7 @@ from custom_components.levoit_esphome.handover import (
     ISSUE_MOVING,
     ROOM_CLIMATE_DOMAIN,
     SERVICE_ENTITY_NAMES,
+    SERVICE_PURIFIER_GROUPS,
 )
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntryDisabler
@@ -172,3 +173,12 @@ async def test_entity_names(hass: HomeAssistant, hass_storage: dict[str, Any]) -
     )
     # devices without a config have no names to give
     assert response == {"devices": {MAC: {"fan.fan": "Purifier", "select.auto_mode": "Auto"}}}
+
+
+async def test_purifier_groups(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
+    """Room Climate gets the stored groups from the service, not from the storage file."""
+    await _setup(hass, hass_storage)
+    response = await hass.services.async_call(
+        DOMAIN, SERVICE_PURIFIER_GROUPS, blocking=True, return_response=True
+    )
+    assert response == {"groups": [GROUP], "dismissed_areas": []}

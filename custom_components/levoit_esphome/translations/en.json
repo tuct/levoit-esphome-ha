@@ -264,6 +264,10 @@
     "entity_names": {
       "name": "Entity names",
       "description": "For Room Climate: per device (by MAC address), the names its Device Builder config gives the levoit component's entities."
+    },
+    "purifier_groups": {
+      "name": "Purifier groups",
+      "description": "For Room Climate: the stored purifier groups, which it makes into rooms on its first start."
     }
   }
 }
