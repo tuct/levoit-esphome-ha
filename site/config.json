@@ -1,0 +1,24 @@
+{
+  "repo": "levoit-esphome-ha",
+  "title": "Levoit ESPHome HA",
+  "homeTitle": "Levoit ESPHome for Home Assistant: add and update your purifiers",
+  "description": "A Home Assistant integration (HACS) for Levoit and Philips air purifiers and humidifiers on ESPHome: add a device step by step, build it in your ESPHome Device Builder, and install firmware updates over the air.",
+  "logo": "images/logo.svg",
+  "favicon": "images/logo.svg",
+  "ogImage": "images/social-preview.png",
+  "offsite": ["^docs/design/", "^docs/onboarding\\.md$", "^docs/groups\\.md$", "^docs/sidebar-page\\.md$"],
+  "sidebar": [
+    ["Guides", [
+      ["Manage and update the devices", "docs/updates.md"],
+      ["Entities per device", "docs/entities.md"]
+    ]],
+    ["Developing", [
+      ["Development", "docs/development.md"]
+    ]],
+    ["More projects", [
+      ["Levoit ESPHome: local firmware", "https://tuct.github.io/levoit/"],
+      ["Room Climate for Home Assistant", "https://tuct.github.io/room-climate-ha/"],
+      ["ALPSTUGA ESPHome", "https://tuct.github.io/alpstuga-esphome/"]
+    ]]
+  ]
+}
