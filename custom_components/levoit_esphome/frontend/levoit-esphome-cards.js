@@ -840,8 +840,8 @@ const isOn = (hass, id) => Boolean(id) && hass.states[id]?.state === "on";
 
 // A humidifier as the cards show it: its humidifier entity (power, mode,
 // target, humidity) and its fan (the mist level). The target's mode runs to
-// the target: Auto on the OasisMist 450S, Auto or Sleep on the Classic 300S,
-// Humidity on the LV600S and Superior.
+// the target: Auto on the OasisMist 450S, Auto or Sleep on the Classic 300S and
+// NeoClassic 650S, Humidity on the LV600S and Superior.
 const humView = (hass, h, entityId) => {
   const st = hass.states[entityId];
   const a = st?.attributes || {};
@@ -849,7 +849,7 @@ const humView = (hass, h, entityId) => {
   const on = st?.state === "on";
   const modes = a.available_modes || [];
   const mode = a.mode || "";
-  const classic = h?.model === "CLASSIC300S";
+  const classic = ["CLASSIC300S", "NEOCLASSIC650S"].includes(h?.model);
   let targetMode = h?.model === "OASISMIST450S" || classic ? "Auto" : "Humidity";
   if (classic && mode === "Sleep") targetMode = "Sleep";
   const fan = h?.fan ? hass.states[h.fan] : null;
@@ -888,7 +888,9 @@ const humView = (hass, h, entityId) => {
         ]
           .filter(Boolean)
           .join(" · ");
-  return { offline, on, modes, mode, targetMode, count, level, target, current, min, max, tstep, manual, alert, state };
+  // the NeoClassic 650S refuses a target while it is off
+  const targetLocked = offline || (h?.model === "NEOCLASSIC650S" && !on);
+  return { offline, on, modes, mode, targetMode, targetLocked, count, level, target, current, min, max, tstep, manual, alert, state };
 };
 
 class LevoitHumidifierCard extends LevoitCardBase {
@@ -1043,6 +1045,7 @@ class LevoitHumidifierCard extends LevoitCardBase {
     const mistNow = show.has("mist") && h?.mist_level ? numberOf(hass.states[h.mist_level]) : null;
     const alert = show.has("water") ? v.alert : "";
     const dis = v.offline ? "disabled" : "";
+    const targetDis = v.targetLocked ? "disabled" : "";
     const { rows, columns } = this._size(4);
     const layout = rows <= 1 ? "compact" : rows <= 3 ? "small" : columns >= 9 ? "large" : "medium";
 
@@ -1060,13 +1063,13 @@ class LevoitHumidifierCard extends LevoitCardBase {
       hasTarget
         ? `<div class="target"><span class="muted">Target</span><input type="range" data-act="target" min="${v.min}" max="${
             v.max
-          }" step="${v.tstep}" value="${whole(v.target)}" aria-label="Target humidity" ${dis}><b class="tval">${whole(v.target)} %</b></div>`
+          }" step="${v.tstep}" value="${whole(v.target)}" aria-label="Target humidity" ${targetDis}><b class="tval">${whole(v.target)} %</b></div>`
         : "";
     const stepper = () =>
       hasTarget
-        ? `<div class="stepper"><button class="icn xs" data-act="down" aria-label="Lower target" ${dis}>${icon(
+        ? `<div class="stepper"><button class="icn xs" data-act="down" aria-label="Lower target" ${targetDis}>${icon(
             "minus",
-          )}</button><span><b>${whole(v.target)} %</b><span class="muted"> target</span></span><button class="icn xs" data-act="up" aria-label="Raise target" ${dis}>${icon(
+          )}</button><span><b>${whole(v.target)} %</b><span class="muted"> target</span></span><button class="icn xs" data-act="up" aria-label="Raise target" ${targetDis}>${icon(
             "plus",
           )}</button></div>`
         : "";

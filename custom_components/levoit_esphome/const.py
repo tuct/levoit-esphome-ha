@@ -20,6 +20,7 @@ KNOWN_MODELS = frozenset(
         "ELEVA300X",
         "EVERESTAIR",
         "LV600S",
+        "NEOCLASSIC650S",
         "OASISMIST450S",
         "SPROUT",
         "SUPERIOR6000S",
@@ -35,7 +36,9 @@ KNOWN_MODELS = frozenset(
 
 # The humidifiers among them: a humidifier entity each, never a purifier (the
 # Superior 6000S's fan is named "Fan", like a purifier's).
-HUMIDIFIER_MODELS = frozenset({"CLASSIC300S", "LV600S", "OASISMIST450S", "SUPERIOR6000S"})
+HUMIDIFIER_MODELS = frozenset(
+    {"CLASSIC300S", "LV600S", "NEOCLASSIC650S", "OASISMIST450S", "SUPERIOR6000S"}
+)
 
 GITHUB_REPO = "tuct/levoit"
 GITHUB_API = f"https://api.github.com/repos/{GITHUB_REPO}"

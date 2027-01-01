@@ -87,7 +87,7 @@ def test_config_names() -> None:
 
 
 @pytest.mark.usefixtures("patch_sources")
-@pytest.mark.parametrize("model", ["CLASSIC300S", "LV600S", "OASISMIST450S"])
+@pytest.mark.parametrize("model", ["CLASSIC300S", "LV600S", "NEOCLASSIC650S", "OASISMIST450S"])
 async def test_humidifier_model_sensor(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator, model: str
 ) -> None:
@@ -229,6 +229,66 @@ async def test_vital_pet_pro_page(hass: HomeAssistant, hass_ws_client: WebSocket
     }
     assert {key: controls.get(key) for key in expected} == {
         key: ids[name] for key, name in expected.items()
+    }
+
+
+@pytest.mark.usefixtures("patch_sources")
+@pytest.mark.parametrize(
+    ("misting", "mist", "tank"),
+    [
+        ("Humidifying", "Mist Level", "Tank Removed"),
+        ("Misting", "Mist Output", "Water Tank Removed"),
+    ],
+)
+async def test_neoclassic650s_page(
+    hass: HomeAssistant,
+    hass_ws_client: WebSocketGenerator,
+    misting: str,
+    mist: str,
+    tank: str,
+) -> None:
+    """The NeoClassic 650S by its entity names, the usual ones and those of tuct/levoit #277."""
+    hass.config.components.add("esphome")
+    add_esphome_device(
+        hass,
+        "bedroom-humidifier",
+        NO_CONFIG_MAC,
+        "Bedroom",
+        "1.11.0 esphome",
+        model="NEOCLASSIC650S",
+    )
+    names = {
+        "fan.humidifier": "Humidifier",
+        "light.nightlight": "Night Light",
+        "switch.display": "Display",
+        "select.auto_mode": "Auto Preference",
+        "number.humidity_target": "Target Humidity",
+        "number.timer": "Timer",
+        "sensor.humidity": "Humidity",
+        "sensor.temperature": "Temperature",
+        "sensor.mist_level": mist,
+        "text_sensor.timer_duration_remaining": "Timer Remaining",
+        "binary_sensor.water_tank_empty": "Water Tank Empty",
+        "binary_sensor.tank_removed": tank,
+        "binary_sensor.humidifying": misting,
+        "binary_sensor.target_reached": "Target Reached",
+        "binary_sensor.cleaning_due": "Cleaning Due",
+        "button.cleaning_done": "Reset Cleaning Reminder",
+    }
+    ids = _add_entities(
+        hass,
+        NO_CONFIG_MAC,
+        {key.replace("text_sensor.", "sensor."): name for key, name in names.items()},
+    )
+    await _setup(hass)
+    client = await hass_ws_client(hass)
+
+    result = await _controls(client, "bedroom-humidifier")
+    assert result["supported"] is True
+    controls = result["controls"]
+    assert "fan.fan" not in controls
+    assert {key: controls.get(key) for key in names} == {
+        key: ids[key.replace("text_sensor.", "sensor.")] for key in names
     }
 
 

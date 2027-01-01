@@ -47,6 +47,7 @@ SUPPORTED_MODELS = frozenset(
         "CLASSIC300S",
         "OASISMIST450S",
         "LV600S",
+        "NEOCLASSIC650S",
         "SUPERIOR6000S",
     }
 )
@@ -188,6 +189,17 @@ MODEL_NAMES: dict[str, dict[str, tuple[str, ...]]] = {
     },
     "CLASSIC300S": {
         "fan.humidifier": ("Humidifier",),
+    },
+    # Its config as first proposed (tuct/levoit #277) says "Misting", "Mist
+    # Output" and "Water Tank Removed". The MCU keeps the cleaning reminder
+    # itself: one button resets it.
+    "NEOCLASSIC650S": {
+        "fan.humidifier": ("Humidifier",),
+        "select.auto_mode": ("Auto Preference", "Auto Mode"),
+        "binary_sensor.humidifying": ("Humidifying", "Misting"),
+        "sensor.mist_level": ("Mist Level", "Mist Output"),
+        "binary_sensor.tank_removed": ("Tank Removed", "Water Tank Removed"),
+        "button.cleaning_done": ("Reset Cleaning Reminder", "Cleaning Done"),
     },
     # The Superior 6000S's own names. Its "Timer Remaining" is a sensor in
     # hours, matched as text_sensor.timer_duration_remaining (the page reads
