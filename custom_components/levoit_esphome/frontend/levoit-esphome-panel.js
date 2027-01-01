@@ -442,6 +442,14 @@ class LevoitEsphomePanel extends HTMLElement {
     });
     // an overview card is a link: Enter or Space opens the device
     this.shadowRoot.addEventListener("keydown", (ev) => {
+      // a time field: Enter saves it (by leaving it), Escape keeps the old time
+      const dur = ev.target?.closest?.(".dur");
+      if (dur && (ev.key === "Enter" || ev.key === "Escape")) {
+        ev.preventDefault();
+        if (ev.key === "Escape") this._saveDuration(dur, { revert: true });
+        ev.target.blur();
+        return;
+      }
       // Enter in a wizard field: the next step
       if (ev.key === "Enter" && this._add && ev.target?.closest?.("input[data-wz]")) {
         ev.preventDefault();
@@ -455,7 +463,13 @@ class LevoitEsphomePanel extends HTMLElement {
       }
     });
     this.shadowRoot.addEventListener("change", (ev) => this._onChange(ev));
-    this.shadowRoot.addEventListener("focusout", () => {
+    this.shadowRoot.addEventListener("focusout", (ev) => {
+      const dur = ev.target?.closest?.(".dur");
+      if (dur) {
+        // from the hours to the minutes: a render now would lose what was typed
+        if (dur.contains(ev.relatedTarget)) return;
+        this._saveDuration(dur);
+      }
       if (this._deferred && !this._pressing) {
         this._deferred = false;
         this._render();
@@ -902,8 +916,10 @@ class LevoitEsphomePanel extends HTMLElement {
   async _callService(domain, service, entityId, args) {
     try {
       await this._hass.callService(domain, service, { entity_id: entityId, ...args });
+      return true;
     } catch (err) {
       this._toast(`${err.message || err}`);
+      return false;
     }
   }
 
@@ -3828,11 +3844,14 @@ class LevoitEsphomePanel extends HTMLElement {
     );
   }
 
-  _choices(key, label, hint, { dim = false, labels = {} } = {}) {
+  // `order`: the options in this order, others after them
+  _choices(key, label, hint, { dim = false, labels = {}, order = [] } = {}) {
     const st = this._state(key);
     if (!st) return "";
     const off = !this._usable(st) || dim;
-    const buttons = (st.attributes.options || [])
+    const rank = (option) => (order.includes(option) ? order.indexOf(option) : order.length);
+    const buttons = [...(st.attributes.options || [])]
+      .sort((x, y) => rank(x) - rank(y))
       .map(
         (option) =>
           `<button class="seg${option === st.state ? " on" : ""}" ${off ? "disabled" : ""} ${this._svc(
@@ -3894,6 +3913,58 @@ class LevoitEsphomePanel extends HTMLElement {
       }</span>${button(step, "+")}</div>`,
       dim,
     );
+  }
+
+  // Minutes as hours and minutes: two fields, sent once when the focus leaves
+  // both or on Enter (_saveDuration). `name`: what a screen reader calls it
+  _duration(key, label, { dim = false, name = label } = {}) {
+    const st = this._state(key);
+    if (!st) return "";
+    const a = st.attributes;
+    const value = Math.round(parseFloat(st.state));
+    const known = Number.isFinite(value);
+    const off = !this._usable(st) || dim;
+    const max = Number(a.max) || 0;
+    const step = Number(a.step) || 1;
+    const field = (part, shown, top, by, unit, word) =>
+      `<label><input type="number" inputmode="numeric" min="0" max="${top}" step="${by}" value="${
+        known ? shown : ""
+      }" data-dur-part="${part}" aria-label="${word}" ${off ? "disabled" : ""}><span aria-hidden="true">${unit}</span></label>`;
+    return this._setting(
+      label,
+      max ? `Up to ${formatMinutes(max)}` : "",
+      `<div class="dur" role="group" aria-label="${esc(name)}" data-dur="${esc(st.entity_id)}">${field(
+        "h", Math.floor(value / 60), Math.floor(max / 60), 1, "h", "Hours",
+      )}${field("m", value % 60, 59, step < 60 ? step : 1, "min", "Minutes")}</div>`,
+      dim,
+    );
+  }
+
+  _showDuration(dur, minutes) {
+    dur.querySelector('[data-dur-part="h"]').value = Math.floor(minutes / 60);
+    dur.querySelector('[data-dur-part="m"]').value = minutes % 60;
+  }
+
+  // A time outside the entity's range goes to the nearest value it takes
+  async _saveDuration(dur, { revert = false } = {}) {
+    const st = this._hass?.states?.[dur.dataset.dur];
+    if (!this._usable(st)) return;
+    const current = Math.round(parseFloat(st.state));
+    const text = (part) => dur.querySelector(`[data-dur-part="${part}"]`).value;
+    const typed = Number(text("h")) * 60 + Number(text("m"));
+    if (revert || (text("h") === "" && text("m") === "") || !Number.isFinite(typed)) {
+      this._showDuration(dur, current);
+      return;
+    }
+    const a = st.attributes;
+    const min = Number(a.min) || 0;
+    const max = Number.isFinite(Number(a.max)) ? Number(a.max) : typed;
+    const step = Number(a.step) || 1;
+    const stepped = min + Math.round((typed - min) / step) * step;
+    const value = Math.min(max, Math.max(min, stepped));
+    this._showDuration(dur, value);
+    if (value === current) return;
+    if (!(await this._callService("number", "set_value", st.entity_id, { value }))) this._showDuration(dur, current);
   }
 
   _readout(key, label, { unit, format } = {}) {
@@ -4148,29 +4219,49 @@ class LevoitEsphomePanel extends HTMLElement {
     );
   }
 
-  // Vital 200S: a custom sleep profile runs quick clean, then sleep, then the
-  // daytime mode. On the Default profile the purifier ignores these settings.
+  // Vital 200S: the custom sleep mode runs quick clean, sleep and the
+  // daytime mode, in this order. On
+  // Default the purifier ignores these settings. Firmware 1.12 has selects for
+  // the fan speeds; older firmware has the level numbers and a daytime fan mode.
   _sleepSection() {
     const profile = this._state("select.sleep_preference");
     if (!profile) return "";
     const dim = profile.state === "Default";
-    const sleepLevel = (v) => (v >= 5 ? "Auto" : `Level ${formatNumber(v)}`);
+    const level = (v) => `Level ${formatNumber(v)}`;
+    const SPEEDS = ["1", "2", "3", "4", "Minimum"]; // in the app's order
+    // the new select, unless only the old control works (the firmware was set back)
+    const isNew = (key, old) =>
+      Boolean(this._state(key)) && (this._usable(this._state(key)) || !this._usable(this._state(old)));
+    const stages = [
+      ["Quick clean", [
+        this._toggle("switch.quick_clean", "Quick clean", "Run fast for a while before sleep", { dim }),
+        isNew("select.quick_clean_fan_speed", "number.quick_clean_fan_level")
+          ? this._choices("select.quick_clean_fan_speed", "Fan speed", "", { dim, order: SPEEDS })
+          : this._stepper("number.quick_clean_fan_level", "Fan speed", "", { dim, format: level }),
+        this._duration("number.quick_clean_minutes", "Time", { dim, name: "Quick clean time" }),
+      ]],
+      ["Sleep", [
+        isNew("select.sleep_fan_speed", "number.sleep_fan_level")
+          ? this._choices("select.sleep_fan_speed", "Fan speed", "", { dim, order: ["Auto", ...SPEEDS] })
+          : this._stepper("number.sleep_fan_level", "Fan speed", "", { dim, format: (v) => (v >= 5 ? "Auto" : level(v)) }),
+        this._duration("number.sleep_minutes", "Time", { dim, name: "Sleep time" }),
+      ]],
+      ["Daytime", [
+        this._toggle("switch.daytime_enabled", "Stay on after sleep", "When this is off, the purifier shuts down after sleep", { dim }),
+        ...(isNew("select.daytime_work_mode", "select.daytime_fan_mode")
+          ? [this._choices("select.daytime_work_mode", "Mode", "", { dim, order: ["Auto", "1", "2", "3", "4", "Pet"] })]
+          : [
+              this._choices("select.daytime_fan_mode", "Mode", "", { dim }),
+              this._stepper("number.daytime_fan_level", "Fan speed", "", { dim, format: level }),
+            ]),
+      ]],
+    ].filter(([, rows]) => rows.some(Boolean));
     return this._section(
       "Sleep",
       [
         this._choices("select.sleep_preference", "Sleep profile", "Custom1 / Custom2 use the steps below; Default uses the purifier's own"),
         dim ? `<div class="hint pad">Pick Custom1 or Custom2 to change the steps below.</div>` : "",
-        this._subhead("1 · Quick clean first"),
-        this._toggle("switch.quick_clean", "Quick clean", "Run fast for a while before sleep", { dim }),
-        this._stepper("number.quick_clean_minutes", "For", "", { dim, format: (v) => formatMinutes(v) }),
-        this._stepper("number.quick_clean_fan_level", "At level", "", { dim, format: (v) => `Level ${formatNumber(v)}` }),
-        this._subhead("2 · Sleep"),
-        this._stepper("number.sleep_minutes", "Sleep for", "", { dim, format: (v) => formatMinutes(v) }),
-        this._stepper("number.sleep_fan_level", "At level", "", { dim, format: sleepLevel }),
-        this._subhead("3 · Then"),
-        this._toggle("switch.daytime_enabled", "Daytime mode", "Switch to a daytime mode when sleep ends", { dim }),
-        this._choices("select.daytime_fan_mode", "Mode", "", { dim }),
-        this._stepper("number.daytime_fan_level", "Level", "", { dim, format: (v) => `Level ${formatNumber(v)}` }),
+        ...stages.flatMap(([title, rows], i) => [this._subhead(`${i + 1} · ${title}`), ...rows]),
       ],
     );
   }
@@ -5264,7 +5355,7 @@ b.lv-debug { font-weight: 600; color: var(--secondary-text-color); }
 
 /* segmented buttons: a track with the picked one raised */
 .segs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 20px; background: var(--lv-track); }
-.seg { font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; height: 34px; padding: 0 14px;
+.seg { font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; height: 34px; padding: 0 12px;
   border-radius: 17px; border: 0; background: none; color: var(--secondary-text-color); min-width: 40px; white-space: nowrap; }
 .seg:hover:not(:disabled) { color: var(--primary-text-color); }
 .seg.on { background: var(--card-background-color, #fff); color: var(--lv-accent-text);
@@ -5310,6 +5401,11 @@ details.section[open] > summary { padding-bottom: 8px; }
 .slider { display: flex; align-items: center; gap: 10px; }
 .slider input { width: 160px; accent-color: var(--primary-color); }
 .val { font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; font-size: 14px; }
+.dur { display: inline-flex; gap: 12px; }
+.dur label { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; }
+.dur input { box-sizing: border-box; width: 64px; height: 40px; padding: 0 8px; font: inherit; font-size: 16px; color: var(--primary-text-color);
+  background: var(--lv-track); border: 1px solid var(--divider-color); border-radius: 8px; }
+.dur input:disabled { opacity: 0.45; }
 .stepper { display: inline-flex; align-items: center; gap: 6px; }
 .colours { display: inline-flex; align-items: center; gap: 8px; }
 .colours .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--divider-color, rgba(127, 127, 127, 0.3)); padding: 0; cursor: pointer; }
