@@ -7,7 +7,7 @@
 **Put your Levoit air purifiers and humidifiers on ESPHome, and keep them up to date.**<br>
 Add a device step by step, build it in your ESPHome Device Builder, and install updates over the air.
 
-[![HACS custom repository](https://img.shields.io/badge/HACS-custom-41BDF5)](#installation)
+[![HACS default](https://img.shields.io/badge/HACS-default-41BDF5)](#installation)
 [![Home Assistant 2026.11 or newer](https://img.shields.io/badge/Home%20Assistant-%E2%89%A5%202026.11-18BCF2?logo=homeassistant&logoColor=white)](#requirements)
 [![Release](https://img.shields.io/github/v/release/tuct/levoit-esphome-ha?label=release&color=0E8F8A)](https://github.com/tuct/levoit-esphome-ha/releases/latest)
 [![Docs](https://img.shields.io/badge/docs-tuct.github.io%2Flevoit--esphome--ha-0E8F8A)](https://tuct.github.io/levoit-esphome-ha/)
@@ -112,10 +112,9 @@ the firmware updates.
 
 [![Open your Home Assistant instance and open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tuct&repository=levoit-esphome-ha&category=integration)
 
-1. **Add the repository.** It is not in the default Marketplace catalog yet.
-   Use the button above, or go to **Settings → Marketplace → ⋮ → Custom
-   repositories**, enter `https://github.com/tuct/levoit-esphome-ha` and pick
-   type *Integration* (needs a one-time GitHub sign-in).
+1. **Find the integration.** It is in the default Marketplace catalog. Use
+   the button above, or go to **Settings → Marketplace** and search for
+   *Levoit ESPHome*.
 2. **Install** *Levoit ESPHome* and restart Home Assistant.
 3. **Add the integration** under **Settings → Devices & services**, or here:
 
@@ -158,7 +157,7 @@ model, with your board and pins.
 
 | Model | XIAO ESP32-C3 | XIAO ESP32-S3 | Original ESP: updates through this integration |
 |---|---|---|---|
-| Levoit Classic 300S (works on a XIAO C3, the S3 is untested; until the next component release, pick the `main` channel) | ✓ | ✓ | no template: its flashing pads are not traced yet |
+| Levoit Classic 300S (works on a XIAO C3, the S3 is untested) | ✓ | ✓ | no template: its flashing pads are not traced yet |
 | Levoit Core 200S | ✓ | ✓ | not tested yet |
 | Levoit Core 300S | ✓ | ✓ | not tested yet |
 | Levoit Core 400S | ✓ | ✓ | **works**: 1.3.1 → 1.7.2 ([walkthrough](docs/updates.md#original-esp-already-flashed-keep-it-updated)) |
@@ -166,8 +165,8 @@ model, with your board and pins.
 | Levoit Eleva 300X | ✓ | ✓ | not tested yet (stock ESP32-C3) |
 | Levoit Everest Air | ✓ | ✓ | not tested yet |
 | Levoit LV600S (no template yet: flash it with [its guide](https://github.com/tuct/levoit/tree/main/devices/levoit-lv600s), then *Add device* → *Device already in Home Assistant*) | | | runs on the stock ESP32-SOLO-1C; an update through this integration is not tested yet |
-| Levoit NeoClassic 650S (no template yet: flash it with [its guide](https://github.com/tuct/levoit/tree/main/devices/levoit-neoclassic-650s), then *Add device* → *Device already in Home Assistant*; until the next component release, use the `main` channel) | | | runs on the stock ESP32-C3; an update through this integration is not tested yet |
-| Levoit OasisMist 450S | ✓ | ✓ | not tested yet (until the next component release, pick the `main` channel) |
+| Levoit NeoClassic 650S (*Add device* has a template for the original ESP; flash it with [its guide](https://github.com/tuct/levoit/tree/main/devices/levoit-neoclassic-650s). Needs component 1.12.0 or newer) | | | runs on the stock ESP32-C3; an update through this integration is not tested yet |
+| Levoit OasisMist 450S | ✓ | ✓ | not tested yet |
 | Levoit Superior 6000S | ✓ | ✓ | not tested yet |
 | Levoit Vital 100S | ✓ | ✓ | not tested yet (stock ESP32-C3) |
 | Levoit Vital 200S | ✓ | ✓ | not tested yet (stock ESP32-C3) |
