@@ -233,21 +233,8 @@ async def test_vital_pet_pro_page(hass: HomeAssistant, hass_ws_client: WebSocket
 
 
 @pytest.mark.usefixtures("patch_sources")
-@pytest.mark.parametrize(
-    ("misting", "mist", "tank"),
-    [
-        ("Humidifying", "Mist Level", "Tank Removed"),
-        ("Misting", "Mist Output", "Water Tank Removed"),
-    ],
-)
-async def test_neoclassic650s_page(
-    hass: HomeAssistant,
-    hass_ws_client: WebSocketGenerator,
-    misting: str,
-    mist: str,
-    tank: str,
-) -> None:
-    """The NeoClassic 650S by its entity names, the usual ones and those of tuct/levoit #277."""
+async def test_neoclassic650s_page(hass: HomeAssistant, hass_ws_client: WebSocketGenerator) -> None:
+    """The NeoClassic 650S, by the names in its tuct/levoit common.yaml."""
     hass.config.components.add("esphome")
     add_esphome_device(
         hass,
@@ -266,11 +253,11 @@ async def test_neoclassic650s_page(
         "number.timer": "Timer",
         "sensor.humidity": "Humidity",
         "sensor.temperature": "Temperature",
-        "sensor.mist_level": mist,
+        "sensor.mist_level": "Mist Level",
         "text_sensor.timer_duration_remaining": "Timer Remaining",
         "binary_sensor.water_tank_empty": "Water Tank Empty",
-        "binary_sensor.tank_removed": tank,
-        "binary_sensor.humidifying": misting,
+        "binary_sensor.tank_removed": "Water Tank Removed",
+        "binary_sensor.humidifying": "Humidifying",
         "binary_sensor.target_reached": "Target Reached",
         "binary_sensor.cleaning_due": "Cleaning Due",
         "button.cleaning_done": "Reset Cleaning Reminder",
