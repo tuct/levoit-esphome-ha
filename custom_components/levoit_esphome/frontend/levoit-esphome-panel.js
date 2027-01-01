@@ -121,7 +121,7 @@ const DEVICE_SHAPES = {
   tower: `<rect x="13" y="6" width="22" height="37" rx="4"/><path d="M17 11h14M17 14.5h14"/><rect x="18" y="22" width="12" height="14" rx="2"/>`,
   // Sprout: a bell with a base
   sprout: `<path d="M15 39c0-13 3.5-26 9-26s9 13 9 26z"/><path d="M12 42h24"/><circle cx="24" cy="10" r="2"/>`,
-  // Humidifiers (Superior 6000S, LV600S, OasisMist 450S, Classic 300S): a block with a drop on top
+  // Humidifiers (Superior 6000S, LV600S, OasisMist 450S, Classic 300S, NeoClassic 650S): a block with a drop on top
   humidifier: `<rect x="12" y="15" width="24" height="28" rx="7"/><path d="M24 4.5c3.2 4 4.4 6.4 4.4 8.2a4.4 4.4 0 0 1-8.8 0c0-1.8 1.2-4.2 4.4-8.2z"/><path d="M17 33h14"/>`,
   // Philips: a rounded block with a fan
   philips: `<rect x="11" y="9" width="26" height="34" rx="10"/><circle cx="24" cy="19" r="5"/><path d="M18 34h12"/>`,
@@ -132,7 +132,7 @@ const deviceShape = (model) => {
   if (m === "ELEVA300X") return "eleva";
   if (m.startsWith("VITAL") || m === "EVERESTAIR") return "tower";
   if (m === "SPROUT") return "sprout";
-  if (m === "SUPERIOR6000S" || m === "LV600S" || m === "OASISMIST450S" || m === "CLASSIC300S") return "humidifier";
+  if (["SUPERIOR6000S", "LV600S", "OASISMIST450S", "CLASSIC300S", "NEOCLASSIC650S"].includes(m)) return "humidifier";
   if (m.startsWith("AC0")) return "philips";
   return "core";
 };
@@ -4224,7 +4224,7 @@ class LevoitEsphomePanel extends HTMLElement {
     const running = left > 0 && !queued;
     const ready = this._usable(timer) || (timer.state === "unknown" && this._usable(fan));
     // these count down on the ESP, which clears a timer while the unit is off
-    const needsOn = ["OASISMIST450S", "CLASSIC300S", "VITALPETPRO"].includes(this._page.model) && fan?.state === "off";
+    const needsOn = ["OASISMIST450S", "CLASSIC300S", "NEOCLASSIC650S", "VITALPETPRO"].includes(this._page.model) && fan?.state === "off";
     const usable = ready && !needsOn;
     const noun = this._humidifier() ? "humidifier" : "purifier";
     // whole minutes (hours) the timer number takes, up to its max
@@ -4330,11 +4330,13 @@ class LevoitEsphomePanel extends HTMLElement {
 
   // The mode that runs to the target (as for the humidifier entity): Auto on
   // the OasisMist 450S, Humidity on the LV600S and Superior 6000S, Auto or Sleep
-  // on the Classic 300S. Named after it.
+  // on the Classic 300S and NeoClassic 650S. Named after it.
   _targetSection() {
     const fan = this._pageFan();
     const mode = fan?.attributes?.preset_mode;
-    const classic = this._page.model === "CLASSIC300S";
+    const classic = ["CLASSIC300S", "NEOCLASSIC650S"].includes(this._page.model);
+    // the NeoClassic 650S refuses a target and an Auto preference while it is off
+    const needsOn = this._page.model === "NEOCLASSIC650S" && fan?.state === "off";
     let targetMode = this._page.model === "OASISMIST450S" || classic ? "Auto" : "Humidity";
     if (classic && mode === "Sleep") targetMode = "Sleep";
     const autoOff = mode === "Auto" || (classic && mode === "Sleep");
@@ -4343,8 +4345,12 @@ class LevoitEsphomePanel extends HTMLElement {
       this._slider(
         "number.humidity_target",
         "Target humidity",
-        mode === targetMode ? `${targetMode} mists to this` : `Setting it switches a running unit to ${targetMode}`,
-        { preset: fan ? { fan: fan.entity_id, mode: targetMode } : undefined },
+        needsOn
+          ? "Turn the humidifier on to set it"
+          : mode === targetMode
+            ? `${targetMode} mists to this`
+            : `Setting it switches a running unit to ${targetMode}`,
+        { dim: needsOn, preset: fan ? { fan: fan.entity_id, mode: targetMode } : undefined },
       ),
       // the levoit component sends auto-off in Auto only (Classic 300S: and Sleep)
       this._toggle(
@@ -4353,6 +4359,7 @@ class LevoitEsphomePanel extends HTMLElement {
         autoOff ? "Stop misting at the target, the humidifier stays on" : autoOffOnly,
         { dim: !autoOff },
       ),
+      this._choices("select.auto_mode", "Auto preference", "How Auto picks the mist level", { dim: needsOn }),
       this._choices("select.humidity_subtype", "Humidity mode", ""),
       this._choices("select.auto_profile", "Auto profile", ""),
     ]);

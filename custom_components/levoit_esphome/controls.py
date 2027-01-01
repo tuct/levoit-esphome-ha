@@ -47,6 +47,7 @@ SUPPORTED_MODELS = frozenset(
         "CLASSIC300S",
         "OASISMIST450S",
         "LV600S",
+        "NEOCLASSIC650S",
         "SUPERIOR6000S",
     }
 )
@@ -188,6 +189,13 @@ MODEL_NAMES: dict[str, dict[str, tuple[str, ...]]] = {
     },
     "CLASSIC300S": {
         "fan.humidifier": ("Humidifier",),
+    },
+    # The MCU keeps the cleaning reminder itself: one button resets it.
+    "NEOCLASSIC650S": {
+        "fan.humidifier": ("Humidifier",),
+        "select.auto_mode": ("Auto Preference",),
+        "binary_sensor.tank_removed": ("Water Tank Removed",),
+        "button.cleaning_done": ("Reset Cleaning Reminder",),
     },
     # The Superior 6000S's own names. Its "Timer Remaining" is a sensor in
     # hours, matched as text_sensor.timer_duration_remaining (the page reads
