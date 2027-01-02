@@ -40,6 +40,10 @@ HUMIDIFIER_MODELS = frozenset(
     {"CLASSIC300S", "LV600S", "NEOCLASSIC650S", "OASISMIST450S", "SUPERIOR6000S"}
 )
 
+# These have no filter, so they get no filter life sensor (the Superior 6000S
+# has one).
+NO_FILTER_MODELS = frozenset({"CLASSIC300S", "LV600S", "NEOCLASSIC650S", "OASISMIST450S"})
+
 GITHUB_REPO = "tuct/levoit"
 GITHUB_API = f"https://api.github.com/repos/{GITHUB_REPO}"
 GITHUB_RAW = f"https://raw.githubusercontent.com/{GITHUB_REPO}"

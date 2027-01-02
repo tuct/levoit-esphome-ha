@@ -434,6 +434,39 @@ async def test_no_filter_sensor(hass: HomeAssistant, patch_sources: AsyncMock) -
     assert hass.states.get(FILTER).state == STATE_UNAVAILABLE
 
 
+async def test_neoclassic_cleaning_progress(
+    hass: HomeAssistant, patch_sources: AsyncMock, builder: FakeBuilder
+) -> None:
+    """The NeoClassic 650S has no filter: its filter life goes, its cleaning progress shows."""
+    hass.config.components.add("esphome")
+    mac = "de:ad:be:ef:00:65"
+    add_esphome_device(hass, "humid", mac, "Humid", "1.12.0 esphome", model="NEOCLASSIC650S")
+    ent_reg = er.async_get(hass)
+    entry = next(
+        e for e in hass.config_entries.async_entries("esphome") if e.data["device_name"] == "humid"
+    )
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    source = ent_reg.async_get_or_create(
+        "sensor",
+        "esphome",
+        f"{mac}-sensor-clean_progress",
+        device_id=device.id,
+        config_entry=entry,
+        original_name="Cleaning Progress",
+    ).entity_id
+    hass.states.async_set(source, "9", {"unit_of_measurement": "%"})
+    # left over from 0.16.0
+    ent_reg.async_get_or_create("sensor", DOMAIN, f"{mac}-filter_life")
+    await _setup(hass)
+    assert ent_reg.async_get_entity_id("sensor", DOMAIN, f"{mac}-filter_life") is None
+    progress = ent_reg.async_get_entity_id("sensor", DOMAIN, f"{mac}-cleaning_progress")
+    assert progress is not None
+    assert float(hass.states.get(progress).state) == 9
+    hass.states.async_set(source, "0", {"unit_of_measurement": "%"})
+    await hass.async_block_till_done()
+    assert float(hass.states.get(progress).state) == 0
+
+
 async def test_offline_device_is_remembered(
     hass: HomeAssistant, patch_sources: AsyncMock, builder: FakeBuilder
 ) -> None:

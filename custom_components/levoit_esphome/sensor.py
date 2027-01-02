@@ -1,4 +1,4 @@
-"""Sensors: filter life, and versions, model, channel and config of a device.
+"""Sensors: filter life, cleaning progress, and versions, model, channel and config of a device.
 
 Also per purifier group: its level and air quality, and its combined value of
 each sensor type it has (PM1, PM2.5, PM10, AQI index) and its purifiers' total
@@ -20,9 +20,10 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
-    CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
     PERCENTAGE,
     EntityCategory,
+    Platform,
+    UnitOfDensity,
     UnitOfVolumeFlowRate,
 )
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
@@ -30,7 +31,16 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
 
-from .const import CHANNEL_LOCAL, CHANNEL_MAIN, CHANNEL_PINNED, CHANNEL_STABLE, DOMAIN
+from .const import (
+    CHANNEL_LOCAL,
+    CHANNEL_MAIN,
+    CHANNEL_PINNED,
+    CHANNEL_STABLE,
+    DOMAIN,
+    HUMIDIFIER_MODELS,
+    NO_FILTER_MODELS,
+)
+from .controls import match_controls
 from .coordinator import LevoitData, LevoitDevice
 from .entity import LevoitEsphomeEntity, async_add_per_device
 from .group_entity import LevoitGroupEntity, async_add_per_group
@@ -46,6 +56,8 @@ if TYPE_CHECKING:
     from .groups import GroupManager
 
 PARALLEL_UPDATES = 0
+
+FILTER_LIFE = "filter_life"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -113,15 +125,35 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the diagnostic sensors per device, and level and air quality per group."""
+    coordinator = entry.runtime_data
     entry.async_on_unload(
         async_add_per_device(
-            entry.runtime_data,
+            coordinator,
             async_add_entities,
             lambda coordinator, name: [
-                LevoitFilterSensor(coordinator, name),
-                *(LevoitDiagnosticSensor(coordinator, name, d) for d in SENSORS),
+                LevoitDiagnosticSensor(coordinator, name, d) for d in SENSORS
             ],
         )
+    )
+    entry.async_on_unload(
+        async_add_per_device(
+            coordinator,
+            async_add_entities,
+            lambda coordinator, name: [LevoitFilterSensor(coordinator, name)],
+            include=lambda device: device.model not in NO_FILTER_MODELS,
+        )
+    )
+    entry.async_on_unload(
+        async_add_per_device(
+            coordinator,
+            async_add_entities,
+            lambda coordinator, name: [LevoitCleaningSensor(coordinator, name)],
+            include=lambda device: _cleaning_source(hass, device) is not None,
+        )
+    )
+    _remove_filter_life(hass, coordinator)
+    entry.async_on_unload(
+        coordinator.async_add_listener(partial(_remove_filter_life, hass, coordinator))
     )
     entry.async_on_unload(
         async_add_per_group(
@@ -143,7 +175,7 @@ GROUP_VALUES: dict[str, SensorEntityDescription] = {
         key=PM1,
         translation_key="group_pm1",
         device_class=SensorDeviceClass.PM1,
-        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        native_unit_of_measurement=UnitOfDensity.MICROGRAMS_PER_CUBIC_METER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
     ),
@@ -151,7 +183,7 @@ GROUP_VALUES: dict[str, SensorEntityDescription] = {
         key=PM25,
         translation_key="group_pm25",
         device_class=SensorDeviceClass.PM25,
-        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        native_unit_of_measurement=UnitOfDensity.MICROGRAMS_PER_CUBIC_METER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
     ),
@@ -159,7 +191,7 @@ GROUP_VALUES: dict[str, SensorEntityDescription] = {
         key=PM10,
         translation_key="group_pm10",
         device_class=SensorDeviceClass.PM10,
-        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        native_unit_of_measurement=UnitOfDensity.MICROGRAMS_PER_CUBIC_METER,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
     ),
@@ -260,24 +292,26 @@ class LevoitDiagnosticSensor(LevoitEsphomeEntity, SensorEntity):
         return self.entity_description.value_fn(device, self.coordinator.data)
 
 
-class LevoitFilterSensor(LevoitEsphomeEntity, SensorEntity):
-    """The purifier's filter life, from its own ESPHome filter sensor.
+class LevoitSourceSensor(LevoitEsphomeEntity, SensorEntity):
+    """A percentage from one of the device's own ESPHome sensors.
 
-    Follows that sensor's state directly (no Device Builder poll); which
-    sensor it is comes from the coordinator (see coordinator._filter_score).
+    Follows that sensor's state directly (no Device Builder poll).
     """
 
-    _attr_translation_key = "filter_life"
-    _attr_icon = "mdi:air-filter"
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_suggested_display_precision = 0
+    _key: str
 
     def __init__(self, coordinator: LevoitEsphomeCoordinator, name: str) -> None:
         """Initialize."""
-        super().__init__(coordinator, name, "filter_life")
+        super().__init__(coordinator, name, self._key)
         self._source: str | None = None
         self._unsub_source: CALLBACK_TYPE | None = None
+
+    def _find_source(self, device: LevoitDevice) -> str | None:
+        """The ESPHome sensor to follow."""
+        raise NotImplementedError
 
     async def async_added_to_hass(self) -> None:
         """Start following the source sensor."""
@@ -294,7 +328,7 @@ class LevoitFilterSensor(LevoitEsphomeEntity, SensorEntity):
     @callback
     def _follow_source(self) -> None:
         device = self.device
-        source = device.filter_entity_id if device is not None else None
+        source = self._find_source(device) if device is not None else None
         if source == self._source:
             return
         self._stop_following()
@@ -316,22 +350,70 @@ class LevoitFilterSensor(LevoitEsphomeEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
-        """Available while the device's filter sensor has a number."""
+        """Available while the source sensor has a number."""
         return super().available and self.native_value is not None
 
     @property
     def native_value(self) -> float | None:
-        """The filter sensor's value."""
-        device = self.device
-        if device is None or device.filter_entity_id is None:
-            return None
-        state = self.hass.states.get(device.filter_entity_id)
-        if state is None:
+        """The source sensor's value."""
+        if self._source is None or (state := self.hass.states.get(self._source)) is None:
             return None
         try:
             return float(state.state)
         except ValueError:
             return None
+
+
+class LevoitFilterSensor(LevoitSourceSensor):
+    """The purifier's filter life, from its own ESPHome filter sensor.
+
+    Which sensor it is comes from the coordinator (see
+    coordinator._filter_score).
+    """
+
+    _key = FILTER_LIFE
+    _attr_translation_key = FILTER_LIFE
+    _attr_icon = "mdi:air-filter"
+
+    def _find_source(self, device: LevoitDevice) -> str | None:
+        return device.filter_entity_id
+
+
+class LevoitCleaningSensor(LevoitSourceSensor):
+    """How far it is to the next cleaning: 0 % after a reset, then up."""
+
+    _key = "cleaning_progress"
+    _attr_translation_key = "cleaning_progress"
+    _attr_icon = "mdi:spray-bottle"
+
+    def _find_source(self, device: LevoitDevice) -> str | None:
+        return _cleaning_source(self.hass, device)
+
+
+def _cleaning_source(hass: HomeAssistant, device: LevoitDevice) -> str | None:
+    """The cleaning progress sensor of a humidifier that has one (NeoClassic 650S)."""
+    if device.model not in HUMIDIFIER_MODELS:
+        return None
+    return match_controls(hass, device.esphome_device_id, device.model, device.control_names).get(
+        "sensor.clean_progress"
+    )
+
+
+@callback
+def _remove_filter_life(hass: HomeAssistant, coordinator: LevoitEsphomeCoordinator) -> None:
+    """Remove the filter life of models without a filter.
+
+    Versions up to 0.16.0 made one for every device, and a device can get one
+    before its model is known.
+    """
+    ent_reg = er.async_get(hass)
+    for device in coordinator.data.devices.values():
+        if device.model in NO_FILTER_MODELS and (
+            entity_id := ent_reg.async_get_entity_id(
+                Platform.SENSOR, DOMAIN, f"{device.mac}-{FILTER_LIFE}"
+            )
+        ):
+            ent_reg.async_remove(entity_id)
 
 
 class GroupLevelSensor(LevoitGroupEntity, SensorEntity):

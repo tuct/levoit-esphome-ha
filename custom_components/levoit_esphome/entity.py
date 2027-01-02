@@ -33,16 +33,16 @@ class LevoitEsphomeEntity(CoordinatorEntity[LevoitEsphomeCoordinator]):
         # purifier. The shared MAC connection makes Home Assistant list the
         # ESPHome device under "Linked devices"; no via_device ("connected
         # via" would mean routed through it).
+        # "Visit" on the device page opens the Device Builder add-on
+        page = builder_page_url(coordinator.device_builder)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, device.mac)},
             connections={(CONNECTION_NETWORK_MAC, device.mac)},
             name=device.title,
             manufacturer="tuct/levoit",
             model="ESPHome component",
+            configuration_url=f"homeassistant:/{page}" if page else None,
         )
-        # "Visit" on the device page opens the Device Builder add-on
-        if page := builder_page_url(coordinator.device_builder):
-            self._attr_device_info["configuration_url"] = f"homeassistant:/{page}"
 
     @property
     def device(self) -> LevoitDevice | None:

@@ -14,6 +14,7 @@ from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.levoit_esphome import humidifier
 from custom_components.levoit_esphome.const import DOMAIN
+from custom_components.levoit_esphome.controls import match_controls
 from homeassistant.components.humidifier import (
     ATTR_ACTION,
     ATTR_AVAILABLE_MODES,
@@ -33,7 +34,7 @@ from .conftest import add_esphome_device
 HUMIDIFIER_MAC = "de:ad:be:ef:00:03"
 
 
-def _add_entities(hass: HomeAssistant, mac: str, entities: dict[str, str]) -> dict[str, str]:
+def _add_entities(hass: HomeAssistant, mac: str, entities: dict[str, str | None]) -> dict[str, str]:
     """ESPHome entities on the device with that MAC: 'domain.object_id' -> name."""
     dev_reg = dr.async_get(hass)
     entry, device = next(
@@ -391,6 +392,36 @@ async def test_entities_registered_later(hass: HomeAssistant) -> None:
     state = hass.states.get(entity_id)
     assert state.state == "on"
     assert state.attributes[ATTR_MODE] == "Auto"
+
+
+@pytest.mark.usefixtures("patch_sources")
+async def test_fan_without_a_name(hass: HomeAssistant) -> None:
+    """`name: None` in the config: the fan without a name is the humidifier's fan."""
+    hass.config.components.add("esphome")
+    add_esphome_device(
+        hass, "bedroom", HUMIDIFIER_MAC, "Bedroom", "1.12.0 esphome", model="NEOCLASSIC650S"
+    )
+    ids = _add_entities(
+        hass, HUMIDIFIER_MAC, {"fan.main": None, "number.target_humidity": "Target Humidity"}
+    )
+    _fan(hass, ids["fan.main"], "on", "Auto", ["Manual", "Sleep", "Auto"])
+    hass.states.async_set(ids["number.target_humidity"], "45", {"min": 30, "max": 80})
+    await _setup(hass)
+    state = hass.states.get(_humidifier_id(hass))
+    assert state.state == "on"
+    assert state.attributes[ATTR_MODE] == "Auto"
+
+
+def test_fan_without_a_name_needs_a_model(hass: HomeAssistant) -> None:
+    """Any ESPHome fan can have no name, and with two it is not clear which one it is."""
+    hass.config.components.add("esphome")
+    add_esphome_device(hass, "bedroom", HUMIDIFIER_MAC, "Bedroom", None)
+    ids = _add_entities(hass, HUMIDIFIER_MAC, {"fan.main": None})
+    device_id = er.async_get(hass).async_get(ids["fan.main"]).device_id
+    assert match_controls(hass, device_id, None) == {}
+    assert match_controls(hass, device_id, "CORE300S") == {"fan.fan": ids["fan.main"]}
+    _add_entities(hass, HUMIDIFIER_MAC, {"fan.second": None})
+    assert match_controls(hass, device_id, "CORE300S") == {}
 
 
 @pytest.mark.usefixtures("patch_sources")
