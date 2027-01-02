@@ -21,7 +21,8 @@ Installing and compiling need the config.
 | **Component firmware** (update) | Installed component version against the newest one on the device's channel; release notes; *Install* compiles and uploads |
 | **Compile firmware** (button) | Compiles in the Device Builder without uploading |
 | **Compile and upload** (button) | Compiles and uploads over the air at any time, also when the device is up to date (a template config is refreshed from the newest builder file first, like *Install*) |
-| **Filter life** | The purifier's filter % from its own ESPHome filter sensor (`%` with the `mdi:air-filter` icon or "filter" in its name; HEPA over pre-filter) |
+| **Filter life** | The purifier's filter % from its own ESPHome filter sensor (`%` with the `mdi:air-filter` icon or "filter" in its name; HEPA over pre-filter). Not on humidifiers without a filter |
+| **Cleaning progress** | NeoClassic 650S: the progress to the next cleaning, in %. It is 0 % after a reset and then goes up |
 | **Installed component version** | What the device reports, e.g. `1.7.0` or `1.7.0+3fa21c4` |
 | **Latest component version** | Newest version on the device's channel (release + commit), *unknown* without a channel |
 | **Component model** | `model:` from the config, else from the device's `model` text sensor, e.g. `CORE300S` |

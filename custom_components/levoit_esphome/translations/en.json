@@ -43,6 +43,9 @@
       }
     },
     "sensor": {
+      "cleaning_progress": {
+        "name": "Cleaning progress"
+      },
       "filter_life": {
         "name": "Filter life"
       },
